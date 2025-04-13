@@ -49,23 +49,24 @@ pub fn check_for_cycle(
             }
             
             // Traverse children
-            let mut child_node = match &cell.child_list {
-                Some(node) => Some(node.clone()),
-                None => None
-            };
-            
-            while let Some(node) = child_node {
-                let child = &node.cell;
-                let is_visited = child.borrow().is_visited;
-                
-                if is_visited == 0 {  // Compare with 0, not false
-                    // Mark as visited
-                    child.borrow_mut().is_visited = 1;  // Set to 1, not true
-                    enqueue(&mut queue, Rc::clone(child));
+            if let Some(ref child_list) = cell.child_list {
+                let mut current = child_list;
+                while let Some(ref node) = current {
+                    let child = &node.cell;
+                    let is_visited = child.borrow().is_visited;
+                    
+                    if is_visited == 0 {  // Compare with 0, not false
+                        // Mark as visited
+                        child.borrow_mut().is_visited = 1;  // Set to 1, not true
+                        enqueue(&mut queue, Rc::clone(child));
+                    }
+                    
+                    // Move to next node in linked list
+                    current = match &node.next {
+                        Some(next) => next,
+                        None => break
+                    };
                 }
-                
-                // Move to next node in linked list
-                child_node = node.next;
             }
         }
     }
@@ -90,17 +91,20 @@ pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
             cell_ref.borrow_mut().is_visited = 0;  // Use 0 instead of false
             
             // Add all visited children to queue
-            let mut child_node = match &cell_ref.borrow().child_list {
-                Some(node) => Some(node.clone()),
-                None => None
-            };
-            
-            while let Some(node) = child_node {
-                let child = &node.cell;
-                if child.borrow().is_visited == 1 {  // Compare with 1, not true
-                    enqueue(&mut queue, Rc::clone(child));
+            if let Some(ref child_list) = cell_ref.borrow().child_list {
+                let mut current = child_list;
+                while let Some(ref node) = current {
+                    let child = &node.cell;
+                    if child.borrow().is_visited == 1 {  // Compare with 1, not true
+                        enqueue(&mut queue, Rc::clone(child));
+                    }
+                    
+                    // Move to next node in linked list
+                    current = match &node.next {
+                        Some(next) => next,
+                        None => break
+                    };
                 }
-                child_node = node.next;
             }
         }
     }
@@ -234,16 +238,37 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
            expr.starts_with("AVG(") || expr.starts_with("SUM(") {
             extract_range(&expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
-            return !check_for_cycle(sheet, cell_row, cell_col, r1, c1, r2, c2, true);
+            // Convert i32 to usize safely
+            let cell_row_usize = cell_row as usize;  
+            let cell_col_usize = cell_col as usize;
+            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
+                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true)
+            } else {
+                true // No cycle if invalid negative indices
+            };
         } else if expr.starts_with("STDEV(") {
             extract_range(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
-            return !check_for_cycle(sheet, cell_row, cell_col, r1, c1, r2, c2, true);
+            // Convert i32 to usize safely
+            let cell_row_usize = cell_row as usize;  
+            let cell_col_usize = cell_col as usize;
+            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
+                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true)
+            } else {
+                true // No cycle if invalid negative indices
+            };
         } else if expr.starts_with("SLEEP(") {
             extract_sleep_arg(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             if r1 == -1 {
                 return true;
             } else {
-                return !check_for_cycle(sheet, cell_row, cell_col, r1, c1, r2, c2, false);
+                // Convert i32 to usize safely
+                let cell_row_usize = cell_row as usize;  
+                let cell_col_usize = cell_col as usize;
+                return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
+                    !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false)
+                } else {
+                    true // No cycle if invalid negative indices
+                };
             }
         }
     } else if formula_type == 1 || formula_type == 0 {
@@ -256,7 +281,14 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         if r1 == -1 {
             return true;
         } else {
-            return !check_for_cycle(sheet, cell_row, cell_col, r1, c1, r2, c2, false);
+            // Convert i32 to usize safely
+            let cell_row_usize = cell_row as usize;  
+            let cell_col_usize = cell_col as usize;
+            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
+                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false)
+            } else {
+                true // No cycle if invalid negative indices
+            };
         }
     }
     
