@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::cell::RefCell;
 use std::cmp::{min, max};
 use crate::sheet::Sheet;
-use crate::utils::{CellRef, Node, Queue, create_queue, enqueue, dequeue, is_queue_empty, free_queue};
+use crate::utils::{CellRef, create_queue, enqueue, dequeue, is_queue_empty, free_queue};
 
 // Check for cycles in the dependency graph
 pub fn check_for_cycle(
@@ -48,24 +48,17 @@ pub fn check_for_cycle(
                 }
             }
             
-            // Traverse children
-            if let Some(ref child_list) = cell.child_list {
-                let mut current = child_list;
-                while let Some(ref node) = current {
-                    let child = &node.cell;
+            // Traverse children - changed to iterate over the Vec of WeakCellRef
+            for weak_ref in &cell.child_list {
+                // Try to upgrade the weak reference to a strong reference
+                if let Some(child) = weak_ref.upgrade() {
                     let is_visited = child.borrow().is_visited;
                     
                     if is_visited == 0 {  // Compare with 0, not false
                         // Mark as visited
                         child.borrow_mut().is_visited = 1;  // Set to 1, not true
-                        enqueue(&mut queue, Rc::clone(child));
+                        enqueue(&mut queue, Rc::clone(&child));
                     }
-                    
-                    // Move to next node in linked list
-                    current = match &node.next {
-                        Some(next) => next,
-                        None => break
-                    };
                 }
             }
         }
@@ -90,20 +83,12 @@ pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
             // Reset visited flag
             cell_ref.borrow_mut().is_visited = 0;  // Use 0 instead of false
             
-            // Add all visited children to queue
-            if let Some(ref child_list) = cell_ref.borrow().child_list {
-                let mut current = child_list;
-                while let Some(ref node) = current {
-                    let child = &node.cell;
+            // Add all visited children to queue - changed to iterate over the Vec
+            for weak_ref in &cell_ref.borrow().child_list {
+                if let Some(child) = weak_ref.upgrade() {
                     if child.borrow().is_visited == 1 {  // Compare with 1, not true
-                        enqueue(&mut queue, Rc::clone(child));
+                        enqueue(&mut queue, Rc::clone(&child));
                     }
-                    
-                    // Move to next node in linked list
-                    current = match &node.next {
-                        Some(next) => next,
-                        None => break
-                    };
                 }
             }
         }
