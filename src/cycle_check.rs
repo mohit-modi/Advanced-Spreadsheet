@@ -18,7 +18,7 @@ pub fn check_for_cycle(
     {
         let cell = sheet.get_cell(r, c).unwrap();
         let mut cell_mut = cell.borrow_mut();
-        cell_mut.is_visited = true;
+        cell_mut.is_visited = 1;  // Use 1 instead of true (i32 vs bool)
     }
     
     // Add the starting cell to the queue
@@ -49,14 +49,18 @@ pub fn check_for_cycle(
             }
             
             // Traverse children
-            let mut child_node = cell.child_list.as_ref().cloned();
+            let mut child_node = match &cell.child_list {
+                Some(node) => Some(node.clone()),
+                None => None
+            };
+            
             while let Some(node) = child_node {
                 let child = &node.cell;
                 let is_visited = child.borrow().is_visited;
                 
-                if !is_visited {
+                if is_visited == 0 {  // Compare with 0, not false
                     // Mark as visited
-                    child.borrow_mut().is_visited = true;
+                    child.borrow_mut().is_visited = 1;  // Set to 1, not true
                     enqueue(&mut queue, Rc::clone(child));
                 }
                 
@@ -83,13 +87,17 @@ pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
     while !is_queue_empty(&queue) {
         if let Some(cell_ref) = dequeue(&mut queue) {
             // Reset visited flag
-            cell_ref.borrow_mut().is_visited = false;
+            cell_ref.borrow_mut().is_visited = 0;  // Use 0 instead of false
             
             // Add all visited children to queue
-            let mut child_node = cell_ref.borrow().child_list.as_ref().cloned();
+            let mut child_node = match &cell_ref.borrow().child_list {
+                Some(node) => Some(node.clone()),
+                None => None
+            };
+            
             while let Some(node) = child_node {
                 let child = &node.cell;
-                if child.borrow().is_visited {
+                if child.borrow().is_visited == 1 {  // Compare with 1, not true
                     enqueue(&mut queue, Rc::clone(child));
                 }
                 child_node = node.next;
