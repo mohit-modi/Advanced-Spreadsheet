@@ -1,5 +1,6 @@
-use Rust_Lab::Sheet;
-use Rust_Lab::Cell;
+extern crate rust_lab;  // Changed from Rust_Lab to rust_lab (lowercase)
+use rust_lab::Sheet;  // Changed from Rust_Lab to rust_lab (lowercase)
+use rust_lab::Cell;
 
 fn main() {
     // Example usage of your spreadsheet
