@@ -5,6 +5,7 @@ pub type CellRef = Rc<RefCell<Cell>>;
 pub type WeakCellRef = Weak<RefCell<Cell>>;
 
 /// Represents a cell in a spreadsheet
+#[derive(Debug)]
 pub struct Cell {
     /// The computed numeric value
     pub value: i32,
@@ -49,8 +50,14 @@ impl Cell {
 
     /// Add a child cell that depends on this cell
     pub fn add_child(&mut self, child: &CellRef) {
-        // Avoid duplicates
-        if !self.child_list.iter().any(|c| c.upgrade().as_ref() == Some(child)) {
+        // Avoid duplicates by checking if any existing references point to the same cell
+        if !self.child_list.iter().any(|c| {
+            if let Some(cell) = c.upgrade() {
+                Rc::ptr_eq(&cell, child)
+            } else {
+                false
+            }
+        }) {
             self.child_list.push(Rc::downgrade(child));
         }
     }
