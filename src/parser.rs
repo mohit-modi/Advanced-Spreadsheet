@@ -1,5 +1,3 @@
-use std::cmp::max;
-
 // Constants
 pub const MAX_INPUT_US: usize = 256;
 pub const MAX_CELL_NAME: usize = 10;
