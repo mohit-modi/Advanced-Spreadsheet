@@ -1,6 +1,4 @@
 use crate::cell::{Cell, CellRef};
-use std::cell::RefCell;
-use std::rc::Rc;
 
 const MAX_VIEW_ROWS: usize = 10;
 const MAX_VIEW_COLS: usize = 10;

@@ -1,13 +1,12 @@
 use std::rc::Rc;
-use std::cell::RefCell;
 use std::thread::sleep;
 use std::time::Duration;
 use std::cmp::{min, max};
 
 use crate::sheet::Sheet;
-use crate::cell::{Cell, CellRef};
+use crate::cell::CellRef;
 use crate::utils::{create_stack, push, pop, is_stack_empty};
-use crate::cycle_check::{extract_range, extract_sleep_arg, extract_parents, is_valid_formula, bfs_restore};
+use crate::cycle_check::{extract_parents, is_valid_formula, bfs_restore};
 
 // DFS topological sort to find evaluation order
 pub fn dfs_toposort(sheet: &Sheet, stack: &mut crate::utils::Stack, cell: &CellRef) {
@@ -139,7 +138,7 @@ pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         }
     } else {
         // Constant assignment (A1=123)
-        let mut value = expr.parse::<i32>().unwrap_or(0);
+        let value = expr.parse::<i32>().unwrap_or(0);
         
         if !is_recalculate {
             target.borrow_mut().has_formula = false;
@@ -820,7 +819,7 @@ pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32,
 }
 
 // Helper function to set up cell dependencies
-fn make_child(sheet: &Sheet, parent: &CellRef, child: &CellRef) {
+fn make_child(_sheet: &Sheet, parent: &CellRef, child: &CellRef) {
     // Add weak reference from parent to child
     crate::cell::make_child(parent, child);
 }

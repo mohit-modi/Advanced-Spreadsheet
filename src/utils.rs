@@ -2,7 +2,6 @@ use std::rc::Rc;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use crate::cell::Cell;
-use crate::sheet::Sheet;
 
 // Type aliases
 pub type CellRef = Rc<RefCell<Cell>>;

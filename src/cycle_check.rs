@@ -1,5 +1,4 @@
 use std::rc::Rc;
-use std::cell::RefCell;
 use crate::sheet::Sheet;
 use crate::utils::{CellRef, create_queue, enqueue, dequeue, is_queue_empty};
 
@@ -280,7 +279,7 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
 }
 
 // Extract parent cells from expression
-pub fn extract_parents(sheet: &Sheet, expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32, is_range: &mut bool, formula_type: i32) {
+pub fn extract_parents(_sheet: &Sheet, expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32, is_range: &mut bool, formula_type: i32) {
     if formula_type == 2 {
         if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
            expr.starts_with("AVG(") || expr.starts_with("SUM(") {
