@@ -547,17 +547,17 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
 
 // For MIN, MAX, SUM, AVG, STDEV functions, implement range-based operations
 pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    let r1 = min(r1, r2) as usize;
-    let r2 = max(r1, r2) as usize;
-    let c1 = min(c1, c2) as usize;
-    let c2 = max(c1, c2) as usize;
+    let r_min = min(r1, r2) as usize;
+    let r_max = max(r1, r2) as usize;
+    let c_min = min(c1, c2) as usize;
+    let c_max = max(c1, c2) as usize;
 
     let mut min_val = i32::MAX;
     let mut all_valid = true;
     
     // Iterate through range
-    for i in r1..=r2 {
-        for j in c1..=c2 {
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
             // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
@@ -599,17 +599,17 @@ pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    let r1 = min(r1, r2) as usize;
-    let r2 = max(r1, r2) as usize;
-    let c1 = min(c1, c2) as usize;
-    let c2 = max(c1, c2) as usize;
+    let r_min = min(r1, r2) as usize;
+    let r_max = max(r1, r2) as usize;
+    let c_min = min(c1, c2) as usize;
+    let c_max = max(c1, c2) as usize;
 
     let mut max_val = i32::MIN;
     let mut all_valid = true;
     
     // Iterate through range
-    for i in r1..=r2 {
-        for j in c1..=c2 {
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
             // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
@@ -651,17 +651,17 @@ pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    let r1 = min(r1, r2) as usize;
-    let r2 = max(r1, r2) as usize;
-    let c1 = min(c1, c2) as usize;
-    let c2 = max(c1, c2) as usize;
+    let r_min = min(r1, r2) as usize;
+    let r_max = max(r1, r2) as usize;
+    let c_min = min(c1, c2) as usize;
+    let c_max = max(c1, c2) as usize;
 
     let mut sum = 0;
     let mut all_valid = true;
     
     // Iterate through range
-    for i in r1..=r2 {
-        for j in c1..=c2 {
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
             // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
@@ -701,18 +701,18 @@ pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    let r1 = min(r1, r2) as usize;
-    let r2 = max(r1, r2) as usize;
-    let c1 = min(c1, c2) as usize;
-    let c2 = max(c1, c2) as usize;
+    let r_min = min(r1, r2) as usize;
+    let r_max = max(r1, r2) as usize;
+    let c_min = min(c1, c2) as usize;
+    let c_max = max(c1, c2) as usize;
 
     let mut sum = 0;
     let mut count = 0;
     let mut all_valid = true;
     
     // Iterate through range
-    for i in r1..=r2 {
-        for j in c1..=c2 {
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
             // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
@@ -753,10 +753,10 @@ pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    let r1 = min(r1, r2) as usize;
-    let r2 = max(r1, r2) as usize;
-    let c1 = min(c1, c2) as usize;
-    let c2 = max(c1, c2) as usize;
+    let r_min = min(r1, r2) as usize;
+    let r_max = max(r1, r2) as usize;
+    let c_min = min(c1, c2) as usize;
+    let c_max = max(c1, c2) as usize;
 
     let mut sum = 0;
     let mut count = 0;
@@ -764,8 +764,8 @@ pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32,
     let mut values = Vec::new();
     
     // First pass: calculate sum and count
-    for i in r1..=r2 {
-        for j in c1..=c2 {
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
             // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
