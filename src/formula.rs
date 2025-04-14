@@ -57,14 +57,26 @@ pub fn update_cell_children(sheet: &Sheet, r: usize, c: usize) {
 
 // Reevaluate a cell based on its formula
 pub fn reevaluate_cell(sheet: &Sheet, cell: &CellRef) {
-    let cell_ref = cell.borrow();
+    // Store the formula info locally before borrowing
+    let formula;
+    let formula_type;
+    let has_formula;
     
-    if cell_ref.has_formula {
-        if let Some(formula) = &cell_ref.formula {
-            match cell_ref.formula_type {
-                1 => evaluate_arithmetic(sheet, formula, true),
-                2 => evaluate_function(sheet, formula, true),
-                _ => evaluate_assignment(sheet, formula, true),
+    // First scope: read the formula data
+    {
+        let cell_ref = cell.borrow();
+        has_formula = cell_ref.has_formula;
+        formula = cell_ref.formula.clone();
+        formula_type = cell_ref.formula_type;
+    } // Borrow is dropped here
+    
+    // Now evaluate without holding the borrow
+    if has_formula {
+        if let Some(formula_str) = formula {
+            match formula_type {
+                1 => evaluate_arithmetic(sheet, &formula_str, true),
+                2 => evaluate_function(sheet, &formula_str, true),
+                _ => evaluate_assignment(sheet, &formula_str, true),
             };
         }
     }
@@ -324,6 +336,7 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
             target_mut.has_formula = true;
             target_mut.formula = Some(cell_ref.to_string());
             target_mut.formula_type = 1;
+            drop(target_mut); // Explicitly drop the borrow
         }
     }
 
@@ -335,7 +348,12 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
             '*' => first_value * second_value,
             '/' => {
                 if second_value == 0 {
-                    target.borrow_mut().is_valid_value = false;
+                    // Set invalid flag in a separate scope
+                    {
+                        let mut target_mut = target.borrow_mut();
+                        target_mut.is_valid_value = false;
+                    }
+                    
                     if !is_recalculate {
                         update_cell_children(sheet, row, col);
                     }
@@ -346,13 +364,26 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
             _ => return false,
         };
 
-        target.borrow_mut().value = result;
-        target.borrow_mut().is_valid_value = true;
+        // Copy result value to avoid borrowing issues
+        let computed_result = result; // Store the result in a local variable
+        
+        // Set the target's value in a separate scope
+        {
+            let mut target_mut = target.borrow_mut();
+            target_mut.value = computed_result;
+            target_mut.is_valid_value = true;
+        }
+        
         if !is_recalculate {
             update_cell_children(sheet, row, col);
         }
     } else {
-        target.borrow_mut().is_valid_value = false;
+        // Set invalid flag in a separate scope
+        {
+            let mut target_mut = target.borrow_mut();
+            target_mut.is_valid_value = false;
+        }
+        
         if !is_recalculate {
             update_cell_children(sheet, row, col);
         }
@@ -441,30 +472,49 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
                     make_child(sheet, cell, &target);
                 }
                 
-                let mut target_mut = target.borrow_mut();
-                target_mut.has_formula = true;
-                target_mut.formula = Some(cell_ref.to_string());
-                target_mut.formula_type = 2;
+                // Set formula info in a separate scope
+                {
+                    let mut target_mut = target.borrow_mut();
+                    target_mut.has_formula = true;
+                    target_mut.formula = Some(cell_ref.to_string());
+                    target_mut.formula_type = 2;
+                }
             }
             
             if let Some(cell) = sheet.get_cell(r, c) {
-                if !cell.borrow().is_valid_value {
-                    target.borrow_mut().is_valid_value = false;
+                let is_valid;
+                let value;
+
+                // First scope: check validity
+                {
+                    let cell_ref = cell.borrow();
+                    is_valid = cell_ref.is_valid_value;
+                    value = cell_ref.value;
+                }
+
+                if !is_valid {
+                    // Set invalid flag in a separate scope
+                    {
+                        let mut target_mut = target.borrow_mut();
+                        target_mut.is_valid_value = false;
+                    }
+                    
                     if !is_recalculate {
                         update_cell_children(sheet, row, col);
                     }
                     return true;
                 }
                 
-                let value = cell.borrow().value;
-                
                 // Ensure sleep value is non-negative
                 if value < 0 {
-                    let mut target_mut = target.borrow_mut();
-                    target_mut.value = value;
-                    target_mut.is_valid_value = true;
+                    // Set value in a separate scope
+                    {
+                        let mut target_mut = target.borrow_mut();
+                        target_mut.value = value;
+                        target_mut.is_valid_value = true;
+                    }
+                    
                     if !is_recalculate {
-                        drop(target_mut);
                         update_cell_children(sheet, row, col);
                     }
                     return true;
@@ -473,11 +523,14 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
                 // Perform sleep
                 sleep(Duration::from_secs(value as u64));
                 
-                let mut target_mut = target.borrow_mut();
-                target_mut.value = value;
-                target_mut.is_valid_value = true;
+                // Set value in a separate scope
+                {
+                    let mut target_mut = target.borrow_mut();
+                    target_mut.value = value;
+                    target_mut.is_valid_value = true;
+                }
+                
                 if !is_recalculate {
-                    drop(target_mut);
                     update_cell_children(sheet, row, col);
                 }
             }
@@ -631,16 +684,18 @@ pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
     
     // Update target cell
     if let Some(target) = sheet.get_cell(r, c) {
-        let mut target_mut = target.borrow_mut();
-        if all_valid {
-            target_mut.value = max_val;
-            target_mut.is_valid_value = true;
-        } else {
-            target_mut.is_valid_value = false;
-        }
+        // Always scope mutable borrows
+        {
+            let mut target_mut = target.borrow_mut();
+            if all_valid {
+                target_mut.value = max_val;
+                target_mut.is_valid_value = true;
+            } else {
+                target_mut.is_valid_value = false;
+            }
+        } // Borrow is always dropped here
         
         if !is_recalculate {
-            drop(target_mut);
             update_cell_children(sheet, r, c);
         }
     }

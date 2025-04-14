@@ -16,7 +16,7 @@ pub fn check_for_cycle(
     {
         let cell = sheet.get_cell(r, c).unwrap();
         let mut cell_mut = cell.borrow_mut();
-        cell_mut.is_visited = 1;  // Use 1 instead of true (i32 vs bool)
+        cell_mut.is_visited = 1;
     }
     
     // Add the starting cell to the queue
@@ -28,35 +28,46 @@ pub fn check_for_cycle(
 
     // BFS traversal
     while !is_queue_empty(&queue) {
-        if let Some(cell_ref) = dequeue(&mut queue) {
-            let cell = cell_ref.borrow();
-            
-            // Check if current cell is within the range we're checking
-            if is_range {
-                if cell.row as i32 >= r1 && cell.row as i32 <= r2 && 
-                   cell.col as i32 >= c1 && cell.col as i32 <= c2 {
+        if let Some(curr_cell) = dequeue(&mut queue) {
+            // First collect data we need without holding the borrow
+            let (_row, _col, children) = {
+                let cell = curr_cell.borrow();
+                
+                // Check if current cell is within the range we're checking
+                let in_range = if is_range {
+                    cell.row as i32 >= r1 && cell.row as i32 <= r2 && 
+                    cell.col as i32 >= c1 && cell.col as i32 <= c2
+                } else {
+                    (cell.row as i32 == r1 && cell.col as i32 == c1) || 
+                    (cell.row as i32 == r2 && cell.col as i32 == c2)
+                };
+                
+                // If in range, we have a cycle
+                if in_range {
                     bfs_restore(sheet, r, c);
                     return true;  // Cycle detected
                 }
-            } else {
-                if (cell.row as i32 == r1 && cell.col as i32 == c1) || 
-                   (cell.row as i32 == r2 && cell.col as i32 == c2) {
-                    bfs_restore(sheet, r, c);
-                    return true;  // Cycle detected
-                }
-            }
+                
+                // Collect all children we'll need to process
+                let children: Vec<CellRef> = cell.child_list.iter()
+                    .filter_map(|weak| weak.upgrade())
+                    .collect();
+                
+                (cell.row, cell.col, children)
+            }; // Cell borrow is dropped here
             
-            // Traverse children - changed to iterate over the Vec of WeakCellRef
-            for weak_ref in &cell.child_list {
-                // Try to upgrade the weak reference to a strong reference
-                if let Some(child) = weak_ref.upgrade() {
-                    let is_visited = child.borrow().is_visited;
-                    
-                    if is_visited == 0 {  // Compare with 0, not false
-                        // Mark as visited
-                        child.borrow_mut().is_visited = 1;  // Set to 1, not true
-                        enqueue(&mut queue, Rc::clone(&child));
+            // Now process each child without holding a borrow on the parent
+            for child in children {
+                // Get visited status without holding borrow
+                let is_visited = child.borrow().is_visited;
+                
+                if is_visited == 0 {
+                    // Set visited in a separate scope
+                    {
+                        let mut child_mut = child.borrow_mut();
+                        child_mut.is_visited = 1;
                     }
+                    enqueue(&mut queue, child);
                 }
             }
         }
@@ -69,25 +80,62 @@ pub fn check_for_cycle(
 // Reset visited flags after traversal
 pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
     let mut queue = create_queue();
+    let mut processed = std::collections::HashSet::new();  // Track already processed cells
+    let mut to_process = Vec::new();  // Cells we need to process
     
+    // Initialize with first cell
     if let Some(cell) = sheet.get_cell(r, c) {
-        enqueue(&mut queue, Rc::clone(cell));
+        // Process the initial cell
+        {
+            let mut cell_mut = cell.borrow_mut();
+            cell_mut.is_visited = 0;
+        }
+        
+        let ptr = Rc::as_ptr(&cell);
+        processed.insert(ptr as usize);
+        enqueue(&mut queue, Rc::clone(&cell));
     } else {
         return;
     }
     
     while !is_queue_empty(&queue) {
-        if let Some(cell_ref) = dequeue(&mut queue) {
-            // Reset visited flag
-            cell_ref.borrow_mut().is_visited = 0;  // Use 0 instead of false
+        if let Some(curr_cell) = dequeue(&mut queue) {
+            // First collect all child pointers without checking their state
+            let children: Vec<CellRef> = {
+                curr_cell.borrow().child_list.iter()
+                    .filter_map(|weak| weak.upgrade().map(|rc| Rc::clone(&rc)))
+                    .collect()
+            };
             
-            // Add all visited children to queue - changed to iterate over the Vec
-            for weak_ref in &cell_ref.borrow().child_list {
-                if let Some(child) = weak_ref.upgrade() {
-                    if child.borrow().is_visited == 1 {  // Compare with 1, not true
-                        enqueue(&mut queue, Rc::clone(&child));
-                    }
+            // Find children that need processing
+            to_process.clear();
+            for child in children {
+                let ptr = Rc::as_ptr(&child);
+                
+                // Skip already processed cells
+                if processed.contains(&(ptr as usize)) {
+                    continue;
                 }
+                
+                // Mark as processed to avoid future processing
+                processed.insert(ptr as usize);
+                
+                // Check if we need to reset this cell
+                let is_visited = child.borrow().is_visited;
+                if is_visited == 1 {
+                    to_process.push(child);
+                }
+            }
+            
+            // Now process all the children that need visiting
+            for child in to_process.drain(..) {
+                // First reset the flag
+                {
+                    let mut child_mut = child.borrow_mut();
+                    child_mut.is_visited = 0;
+                }
+                // Then enqueue after dropping the borrow
+                enqueue(&mut queue, child);
             }
         }
     }
