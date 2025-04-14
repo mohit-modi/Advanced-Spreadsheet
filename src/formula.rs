@@ -58,6 +58,9 @@ pub fn update_cell_children(sheet: &Sheet, r: usize, c: usize) {
 // Reevaluate a cell based on its formula
 pub fn reevaluate_cell(sheet: &Sheet, cell: &CellRef) {
     // Store the formula info locally before borrowing
+
+    // print reevaluating cell
+    // println!("Reevaluating cell: {:?},{:?}", cell.borrow().row, cell.borrow().col);
     let formula;
     let formula_type;
     let has_formula;

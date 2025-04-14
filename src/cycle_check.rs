@@ -29,40 +29,34 @@ pub fn check_for_cycle(
     // BFS traversal
     while !is_queue_empty(&queue) {
         if let Some(curr_cell) = dequeue(&mut queue) {
-            // First collect data we need without holding the borrow
-            let (_row, _col, children) = {
+            // Gather needed info but don't call bfs_restore here
+            let (in_range, children) = {
                 let cell = curr_cell.borrow();
-                
-                // Check if current cell is within the range we're checking
                 let in_range = if is_range {
-                    cell.row as i32 >= r1 && cell.row as i32 <= r2 && 
+                    cell.row as i32 >= r1 && cell.row as i32 <= r2 &&
                     cell.col as i32 >= c1 && cell.col as i32 <= c2
                 } else {
-                    (cell.row as i32 == r1 && cell.col as i32 == c1) || 
+                    (cell.row as i32 == r1 && cell.col as i32 == c1) ||
                     (cell.row as i32 == r2 && cell.col as i32 == c2)
                 };
-                
-                // If in range, we have a cycle
-                if in_range {
-                    bfs_restore(sheet, r, c);
-                    return true;  // Cycle detected
-                }
-                
-                // Collect all children we'll need to process
+
                 let children: Vec<CellRef> = cell.child_list.iter()
                     .filter_map(|weak| weak.upgrade())
                     .collect();
-                
-                (cell.row, cell.col, children)
-            }; // Cell borrow is dropped here
-            
-            // Now process each child without holding a borrow on the parent
+
+                (in_range, children)
+            };
+
+            // Now that curr_cell.borrow() is dropped, call bfs_restore if needed
+            if in_range {
+                bfs_restore(sheet, r, c);
+                return true; // Cycle detected
+            }
+
+            // Otherwise, proceed normally
             for child in children {
-                // Get visited status without holding borrow
                 let is_visited = child.borrow().is_visited;
-                
                 if is_visited == 0 {
-                    // Set visited in a separate scope
                     {
                         let mut child_mut = child.borrow_mut();
                         child_mut.is_visited = 1;
@@ -77,11 +71,8 @@ pub fn check_for_cycle(
     false  // No cycle detected
 }
 
-// Reset visited flags after traversal
 pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
     let mut queue = create_queue();
-    let mut processed = std::collections::HashSet::new();  // Track already processed cells
-    let mut to_process = Vec::new();  // Cells we need to process
     
     // Initialize with first cell
     if let Some(cell) = sheet.get_cell(r, c) {
@@ -90,9 +81,6 @@ pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
             let mut cell_mut = cell.borrow_mut();
             cell_mut.is_visited = 0;
         }
-        
-        let ptr = Rc::as_ptr(&cell);
-        processed.insert(ptr as usize);
         enqueue(&mut queue, Rc::clone(&cell));
     } else {
         return;
@@ -107,35 +95,25 @@ pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
                     .collect()
             };
             
-            // Find children that need processing
-            to_process.clear();
+            // Process each child directly
             for child in children {
-                let ptr = Rc::as_ptr(&child);
-                
-                // Skip already processed cells
-                if processed.contains(&(ptr as usize)) {
-                    continue;
-                }
-                
-                // Mark as processed to avoid future processing
-                processed.insert(ptr as usize);
                 
                 // Check if we need to reset this cell
-                let is_visited = child.borrow().is_visited;
+                let is_visited = {
+                    let child_ref = child.borrow();
+                    child_ref.is_visited
+                }; // Explicitly drop the borrow
+                
                 if is_visited == 1 {
-                    to_process.push(child);
+                    // Reset the flag
+                    {
+                        let mut child_mut = child.borrow_mut();
+                        child_mut.is_visited = 0;
+                    } // Explicitly drop the mutable borrow
+                    
+                    // Then enqueue after dropping the borrow
+                    enqueue(&mut queue, Rc::clone(&child));
                 }
-            }
-            
-            // Now process all the children that need visiting
-            for child in to_process.drain(..) {
-                // First reset the flag
-                {
-                    let mut child_mut = child.borrow_mut();
-                    child_mut.is_visited = 0;
-                }
-                // Then enqueue after dropping the borrow
-                enqueue(&mut queue, child);
             }
         }
     }
@@ -269,24 +247,19 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
            expr.starts_with("AVG(") || expr.starts_with("SUM(") {
             extract_range(&expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
+            // println!("r1: {}, c1: {}, r2: {}, c2: {}", r1, c1, r2, c2);
             // Convert i32 to usize safely
             let cell_row_usize = cell_row as usize;  
             let cell_col_usize = cell_col as usize;
-            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
-                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true)
-            } else {
-                true // No cycle if invalid negative indices
-            };
+            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true);
+
         } else if expr.starts_with("STDEV(") {
             extract_range(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             // Convert i32 to usize safely
             let cell_row_usize = cell_row as usize;  
             let cell_col_usize = cell_col as usize;
-            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
-                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true)
-            } else {
-                true // No cycle if invalid negative indices
-            };
+            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true);
+
         } else if expr.starts_with("SLEEP(") {
             extract_sleep_arg(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             if r1 == -1 {
@@ -295,11 +268,7 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
                 // Convert i32 to usize safely
                 let cell_row_usize = cell_row as usize;  
                 let cell_col_usize = cell_col as usize;
-                return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
-                    !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false)
-                } else {
-                    true // No cycle if invalid negative indices
-                };
+                return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false);
             }
         }
     } else if formula_type == 1 || formula_type == 0 {
@@ -309,17 +278,15 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         let mut c2 = 0;
         
         extract_range(expr, &mut r1, &mut c1, &mut r2, &mut c2);
+        // print r1, c1, r2, c2
+        // println!("r1: {}, c1: {}, r2: {}, c2: {}", r1, c1, r2, c2);
         if r1 == -1 {
             return true;
         } else {
             // Convert i32 to usize safely
             let cell_row_usize = cell_row as usize;  
             let cell_col_usize = cell_col as usize;
-            return if r1 >= 0 && c1 >= 0 && r2 >= 0 && c2 >= 0 {
-                !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false)
-            } else {
-                true // No cycle if invalid negative indices
-            };
+            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false);
         }
     }
     

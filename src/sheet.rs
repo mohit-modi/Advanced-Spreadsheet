@@ -90,6 +90,24 @@ impl Sheet {
             }
             println!();
         }
+
+        // Print cell children for all parents
+        // for r in 0..self.rows {
+        //     for c in 0..self.cols {
+        //     let cell = self.cells[r][c].borrow();
+        //     if !cell.child_list.is_empty() {
+        //         print!("Children of ({},{}): ", r, c);
+        //         for child in &cell.child_list {
+        //         let upgraded = child.upgrade().unwrap();
+        //         let child_cell = upgraded.borrow();
+        //         print!("({},{}) ", child_cell.row, child_cell.col);
+        //         }
+        //         println!();
+        //     }
+        //     }
+        // }
+
+
     }
 
     /// Scroll the viewport in the specified direction
