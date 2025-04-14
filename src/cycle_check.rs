@@ -1,8 +1,7 @@
 use std::rc::Rc;
 use std::cell::RefCell;
-use std::cmp::{min, max};
 use crate::sheet::Sheet;
-use crate::utils::{CellRef, create_queue, enqueue, dequeue, is_queue_empty, free_queue};
+use crate::utils::{CellRef, create_queue, enqueue, dequeue, is_queue_empty};
 
 // Check for cycles in the dependency graph
 pub fn check_for_cycle(

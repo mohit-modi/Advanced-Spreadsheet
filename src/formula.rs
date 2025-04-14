@@ -6,7 +6,7 @@ use std::cmp::{min, max};
 
 use crate::sheet::Sheet;
 use crate::cell::{Cell, CellRef};
-use crate::utils::{create_stack, push, pop, is_stack_empty, free_stack};
+use crate::utils::{create_stack, push, pop, is_stack_empty};
 use crate::cycle_check::{extract_range, extract_sleep_arg, extract_parents, is_valid_formula, bfs_restore};
 
 // DFS topological sort to find evaluation order
@@ -54,7 +54,6 @@ pub fn update_cell_children(sheet: &Sheet, r: usize, c: usize) {
     }
     
     bfs_restore(sheet, r, c);
-    free_stack(&mut stack);
 }
 
 // Reevaluate a cell based on its formula

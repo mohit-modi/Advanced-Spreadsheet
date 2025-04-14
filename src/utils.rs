@@ -78,10 +78,6 @@ pub fn is_stack_empty(stack: &Stack) -> bool {
     stack.is_empty()
 }
 
-pub fn free_stack(_stack: &mut Stack) {
-    // No action needed - memory will be freed automatically
-}
-
 pub fn create_queue() -> Queue {
     Queue::new()
 }
@@ -96,12 +92,4 @@ pub fn dequeue(queue: &mut Queue) -> Option<CellRef> {
 
 pub fn is_queue_empty(queue: &Queue) -> bool {
     queue.is_empty()
-}
-
-pub fn free_queue(_queue: &mut Queue) {
-    // No action needed - memory will be freed automatically
-}
-
-pub fn free_sheet(_sheet: &mut Sheet) {
-    // No action needed - memory will be freed automatically
 }

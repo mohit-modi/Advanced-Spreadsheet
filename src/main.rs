@@ -6,7 +6,6 @@ use rust_lab::Sheet;
 use rust_lab::parser::{CommandType, init_parser, parse_command, MAX_INPUT_US, MAX_ROW, MAX_COL};
 use rust_lab::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
 use rust_lab::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
-use rust_lab::utils::free_sheet;
 
 fn main() {
     // Process command line arguments
@@ -120,7 +119,6 @@ fn main() {
                 }
             },
             CommandType::Exit => {
-                free_sheet(&mut sheet);
                 return;
             },
             CommandType::Invalid => {

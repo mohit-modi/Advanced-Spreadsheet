@@ -7,23 +7,14 @@ pub type WeakCellRef = Weak<RefCell<Cell>>;
 /// Represents a cell in a spreadsheet
 #[derive(Debug)]
 pub struct Cell {
-    /// The computed numeric value
     pub value: i32,
-    /// Row position of the cell
     pub row: i32,
-    /// Column position of the cell
     pub col: i32,
-    /// Whether the value is valid
     pub is_valid_value: bool,
-    /// The formula string, if any
     pub formula: Option<String>,
-    /// Whether the cell has a formula
     pub has_formula: bool,
-    /// Formula type (-1 for none, otherwise type code)
     pub formula_type: i32,
-    /// List of cells that depend on this cell
     pub child_list: Vec<WeakCellRef>,
-    /// Used for cycle detection
     pub is_visited: i32,
 }
 
