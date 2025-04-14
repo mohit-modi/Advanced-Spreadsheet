@@ -61,13 +61,13 @@ impl Sheet {
                 // AA to ZZ
                 let first = (b'A' + (c / 26) as u8 - 1) as char;
                 let second = (b'A' + (c % 26) as u8) as char;
-                print!("{}{:<8}", first, second);
+                print!("{}{:<9}", first, second);
             } else {
                 // AAA to ZZZ
                 let first = (b'A' + ((c - 26 - (26 * 26)) / (26 * 26)) as u8) as char;
                 let second = (b'A' + ((c - 26) % (26 * 26) / 26) as u8) as char;
                 let third = (b'A' + (c % 26) as u8) as char;
-                print!("{}{}{:<7}", first, second, third);
+                print!("{}{}{:<8}", first, second, third);
             }
         }
         println!();
