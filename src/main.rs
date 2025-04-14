@@ -1,6 +1,6 @@
 use std::env;
 use std::io::{self, BufRead, Write};
-use std::time::{Duration, Instant};
+use std::time::{Instant};
 
 use rust_lab::Sheet;
 use rust_lab::parser::{CommandType, init_parser, parse_command, MAX_INPUT_US, MAX_ROW, MAX_COL};
@@ -42,7 +42,7 @@ fn main() {
     }
     
     // Create spreadsheet
-    let sheet = match create_sheet(rows, cols) {
+    let mut sheet = match create_sheet(rows, cols) {
         Some(s) => s,
         None => {
             println!("Failed to create sheet!");
@@ -57,7 +57,7 @@ fn main() {
     let mut cycle_detected = false;
     let stdin = io::stdin();
     let mut stdout = io::stdout();
-    let mut parser = init_parser(rows, cols);
+    let parser = init_parser(rows, cols);
     
     // Initialize parser and show initial sheet
     view_sheet(&sheet, output_enabled);
@@ -90,14 +90,12 @@ fn main() {
         match command {
             CommandType::Scroll => {
                 if let Some(c) = input.chars().next() {
-                    let mut sheet_mut = sheet.borrow_mut();
-                    scroll_viewport(&mut sheet_mut, c);
+                    scroll_viewport(&mut sheet, c);
                 }
             },
             CommandType::ScrollTo => {
                 let cell_ref = input[10..].trim();
-                let mut sheet_mut = sheet.borrow_mut();
-                scroll_to_cell(&mut sheet_mut, cell_ref);
+                scroll_to_cell(&mut sheet, cell_ref);
             },
             CommandType::Assignment => {
                 if !evaluate_assignment(&sheet, &input, false) {
@@ -122,7 +120,7 @@ fn main() {
                 }
             },
             CommandType::Exit => {
-                free_sheet(&mut sheet.borrow_mut());
+                free_sheet(&mut sheet);
                 return;
             },
             CommandType::Invalid => {
