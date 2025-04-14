@@ -67,7 +67,7 @@ pub fn reevaluate_cell(sheet: &Sheet, cell: &CellRef) {
                 1 => evaluate_arithmetic(sheet, formula, true),
                 2 => evaluate_function(sheet, formula, true),
                 _ => evaluate_assignment(sheet, formula, true),
-            }
+            };
         }
     }
 }
@@ -105,7 +105,7 @@ pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
     }
     
     // Process the expression
-    if expr.starts_with(|c| c.is_ascii_alphabetic()) {
+    if expr.starts_with(|c: char| c.is_ascii_alphabetic()) {
         // Cell reference assignment (A1=B1)
         let source_cell = match Sheet::parse_cell_ref(expr) {
             Some((r, c)) => match sheet.get_cell(r, c) {
@@ -547,12 +547,11 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
 
 // For MIN, MAX, SUM, AVG, STDEV functions, implement range-based operations
 pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    // Normalize range coordinates
     let r1 = min(r1, r2) as usize;
     let r2 = max(r1, r2) as usize;
     let c1 = min(c1, c2) as usize;
     let c2 = max(c1, c2) as usize;
-    
+
     let mut min_val = i32::MAX;
     let mut all_valid = true;
     
@@ -600,12 +599,11 @@ pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    // Normalize range coordinates
     let r1 = min(r1, r2) as usize;
     let r2 = max(r1, r2) as usize;
     let c1 = min(c1, c2) as usize;
     let c2 = max(c1, c2) as usize;
-    
+
     let mut max_val = i32::MIN;
     let mut all_valid = true;
     
@@ -653,12 +651,11 @@ pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    // Normalize range coordinates
     let r1 = min(r1, r2) as usize;
     let r2 = max(r1, r2) as usize;
     let c1 = min(c1, c2) as usize;
     let c2 = max(c1, c2) as usize;
-    
+
     let mut sum = 0;
     let mut all_valid = true;
     
@@ -704,12 +701,11 @@ pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    // Normalize range coordinates
     let r1 = min(r1, r2) as usize;
     let r2 = max(r1, r2) as usize;
     let c1 = min(c1, c2) as usize;
     let c2 = max(c1, c2) as usize;
-    
+
     let mut sum = 0;
     let mut count = 0;
     let mut all_valid = true;
@@ -757,12 +753,11 @@ pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 }
 
 pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
-    // Normalize range coordinates
     let r1 = min(r1, r2) as usize;
     let r2 = max(r1, r2) as usize;
     let c1 = min(c1, c2) as usize;
     let c2 = max(c1, c2) as usize;
-    
+
     let mut sum = 0;
     let mut count = 0;
     let mut all_valid = true;
