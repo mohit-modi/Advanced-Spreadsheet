@@ -16,38 +16,54 @@ pub struct Queue {
 // Stack implementations
 impl Stack {
     pub fn new() -> Self {
-        Stack { elements: Vec::new() }
+        Stack {
+            elements: Vec::new(),
+        }
     }
-    
+
     pub fn push(&mut self, index: CellIndex) {
         self.elements.push(index);
     }
-    
+
     pub fn pop(&mut self) -> Option<CellIndex> {
         self.elements.pop()
     }
-    
+
     pub fn is_empty(&self) -> bool {
         self.elements.is_empty()
+    }
+}
+
+impl Default for Stack {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
 // Queue implementations
 impl Queue {
     pub fn new() -> Self {
-        Queue { elements: VecDeque::new() }
+        Queue {
+            elements: VecDeque::new(),
+        }
     }
-    
+
     pub fn enqueue(&mut self, index: CellIndex) {
         self.elements.push_back(index);
     }
-    
+
     pub fn dequeue(&mut self) -> Option<CellIndex> {
         self.elements.pop_front()
     }
-    
+
     pub fn is_empty(&self) -> bool {
         self.elements.is_empty()
+    }
+}
+
+impl Default for Queue {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

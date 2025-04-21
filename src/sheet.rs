@@ -18,7 +18,7 @@ impl Sheet {
     /// Create a new sheet with the specified dimensions
     pub fn new(rows: usize, cols: usize) -> Option<Self> {
         // Check constraints: 1 <= rows <= 999 and 1 <= cols <= 18,278
-        if rows < 1 || rows > 999 || cols < 1 || cols > 18278 {
+        if !(1..=999).contains(&rows) || !(1..=18278).contains(&cols) {
             return None;
         }
 
@@ -81,7 +81,7 @@ impl Sheet {
                 if c >= self.cols {
                     break;
                 }
-                
+
                 let cell = &self.cells[r][c];
                 if !cell.is_valid_value {
                     print!("ERR       ");
@@ -107,11 +107,12 @@ impl Sheet {
             }
             's' => {
                 // Down
-                self.view_row = if self.view_row + SCROLL_STEP < self.rows.saturating_sub(MAX_VIEW_ROWS) {
-                    self.view_row + SCROLL_STEP
-                } else {
-                    self.rows.saturating_sub(MAX_VIEW_ROWS)
-                };
+                self.view_row =
+                    if self.view_row + SCROLL_STEP < self.rows.saturating_sub(MAX_VIEW_ROWS) {
+                        self.view_row + SCROLL_STEP
+                    } else {
+                        self.rows.saturating_sub(MAX_VIEW_ROWS)
+                    };
             }
             'a' => {
                 // Left
@@ -123,11 +124,12 @@ impl Sheet {
             }
             'd' => {
                 // Right
-                self.view_col = if self.view_col + SCROLL_STEP < self.cols.saturating_sub(MAX_VIEW_COLS) {
-                    self.view_col + SCROLL_STEP
-                } else {
-                    self.cols.saturating_sub(MAX_VIEW_COLS)
-                };
+                self.view_col =
+                    if self.view_col + SCROLL_STEP < self.cols.saturating_sub(MAX_VIEW_COLS) {
+                        self.view_col + SCROLL_STEP
+                    } else {
+                        self.cols.saturating_sub(MAX_VIEW_COLS)
+                    };
             }
             _ => {}
         }
@@ -187,24 +189,24 @@ impl Sheet {
     /// Parse a cell reference (e.g., "A1") into row and column indices
     pub fn parse_cell_ref(cell_ref: &str) -> Option<(usize, usize)> {
         let cell_ref = cell_ref.trim();
-        
+
         // Find the boundary between letters and numbers
         let split_idx = cell_ref.chars().position(|c| c.is_ascii_digit())?;
-        
+
         if split_idx == 0 || split_idx > MAX_CELL_REF_LEN {
             return None;
         }
-        
+
         let (col_part, row_part) = cell_ref.split_at(split_idx);
-        
+
         // Parse row and column
         let row_num = row_part.parse::<usize>().ok()?;
         if row_num < 1 {
             return None;
         }
-        
+
         let col = Self::col_ref_to_index(col_part)?;
-        
+
         Some((row_num - 1, col)) // Convert to 0-based
     }
 

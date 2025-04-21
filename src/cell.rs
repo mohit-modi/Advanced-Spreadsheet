@@ -43,15 +43,25 @@ impl Cell {
 }
 
 // Helper functions that match the C API
-pub fn make_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
-                 child_row: usize, child_col: usize) {
+pub fn make_child(
+    sheet: &mut crate::sheet::Sheet,
+    parent_row: usize,
+    parent_col: usize,
+    child_row: usize,
+    child_col: usize,
+) {
     if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
         parent.add_child(child_row, child_col);
     }
 }
 
-pub fn delete_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
-                   child_row: usize, child_col: usize) {
+pub fn delete_child(
+    sheet: &mut crate::sheet::Sheet,
+    parent_row: usize,
+    parent_col: usize,
+    child_row: usize,
+    child_col: usize,
+) {
     if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
         parent.remove_child(child_row, child_col);
     }
