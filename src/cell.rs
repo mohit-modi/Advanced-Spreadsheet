@@ -1,11 +1,5 @@
-use std::cell::RefCell;
-use std::rc::{Rc, Weak};
-
-pub type CellRef = Rc<RefCell<Cell>>;
-pub type WeakCellRef = Weak<RefCell<Cell>>;
-
 /// Represents a cell in a spreadsheet
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Cell {
     pub value: i32,
     pub row: i32,
@@ -14,7 +8,7 @@ pub struct Cell {
     pub formula: Option<String>,
     pub has_formula: bool,
     pub formula_type: i32,
-    pub child_list: Vec<WeakCellRef>,
+    pub child_list: Vec<(usize, usize)>, // Store indices instead of weak references
     pub is_visited: i32,
 }
 
@@ -34,43 +28,31 @@ impl Cell {
         }
     }
 
-    /// Create a new cell with Rc<RefCell> wrapper for shared ownership
-    pub fn new_ref(row: i32, col: i32) -> CellRef {
-        Rc::new(RefCell::new(Self::new(row, col)))
-    }
-
     /// Add a child cell that depends on this cell
-    pub fn add_child(&mut self, child: &CellRef) {
-        // Avoid duplicates by checking if any existing references point to the same cell
-        if !self.child_list.iter().any(|c| {
-            if let Some(cell) = c.upgrade() {
-                Rc::ptr_eq(&cell, child)
-            } else {
-                false
-            }
-        }) {
-            self.child_list.push(Rc::downgrade(child));
+    pub fn add_child(&mut self, child_row: usize, child_col: usize) {
+        // Avoid duplicates
+        if !self.child_list.contains(&(child_row, child_col)) {
+            self.child_list.push((child_row, child_col));
         }
     }
 
     /// Remove a child cell from dependency list
-    pub fn remove_child(&mut self, child: &CellRef) {
-        self.child_list.retain(|c| {
-            if let Some(cell) = c.upgrade() {
-                Rc::ptr_eq(&cell, child) == false
-            } else {
-                // Also clean up any dangling weak references
-                false
-            }
-        });
+    pub fn remove_child(&mut self, child_row: usize, child_col: usize) {
+        self.child_list.retain(|&c| c != (child_row, child_col));
     }
 }
 
 // Helper functions that match the C API
-pub fn make_child(parent: &CellRef, child: &CellRef) {
-    parent.borrow_mut().add_child(child);
+pub fn make_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
+                 child_row: usize, child_col: usize) {
+    if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
+        parent.add_child(child_row, child_col);
+    }
 }
 
-pub fn delete_child(parent: &CellRef, child: &CellRef) {
-    parent.borrow_mut().remove_child(child);
+pub fn delete_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
+                   child_row: usize, child_col: usize) {
+    if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
+        parent.remove_child(child_row, child_col);
+    }
 }

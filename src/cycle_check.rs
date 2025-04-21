@@ -1,10 +1,9 @@
-use std::rc::Rc;
 use crate::sheet::Sheet;
-use crate::utils::{CellRef, create_queue, enqueue, dequeue, is_queue_empty};
+use crate::utils::{create_queue, enqueue, dequeue, is_queue_empty};
 
 // Check for cycles in the dependency graph
 pub fn check_for_cycle(
-    sheet: &Sheet, 
+    sheet: &mut Sheet, 
     r: usize, c: usize,
     r1: i32, c1: i32, 
     r2: i32, c2: i32, 
@@ -13,55 +12,55 @@ pub fn check_for_cycle(
     let mut queue = create_queue();
     
     // Mark the starting cell as visited
-    {
-        let cell = sheet.get_cell(r, c).unwrap();
-        let mut cell_mut = cell.borrow_mut();
-        cell_mut.is_visited = 1;
-    }
-    
-    // Add the starting cell to the queue
-    if let Some(cell) = sheet.get_cell(r, c) {
-        enqueue(&mut queue, Rc::clone(cell));
+    if let Some(cell) = sheet.get_cell_mut(r, c) {
+        cell.is_visited = 1;
     } else {
         return false;
     }
-
+    
+    // Add the starting cell to the queue
+    enqueue(&mut queue, (r, c));
+    
     // BFS traversal
     while !is_queue_empty(&queue) {
-        if let Some(curr_cell) = dequeue(&mut queue) {
-            // Gather needed info but don't call bfs_restore here
-            let (in_range, children) = {
-                let cell = curr_cell.borrow();
-                let in_range = if is_range {
-                    cell.row as i32 >= r1 && cell.row as i32 <= r2 &&
-                    cell.col as i32 >= c1 && cell.col as i32 <= c2
+        if let Some((curr_row, curr_col)) = dequeue(&mut queue) {
+            // Get the current cell info and check for cycles
+            let (in_range, children) = if let Some(curr_cell) = sheet.get_cell(curr_row, curr_col) {
+                // Check if we've found a cycle
+                let cycle_detected = if is_range {
+                    curr_cell.row as i32 >= r1 && curr_cell.row as i32 <= r2 &&
+                    curr_cell.col as i32 >= c1 && curr_cell.col as i32 <= c2
                 } else {
-                    (cell.row as i32 == r1 && cell.col as i32 == c1) ||
-                    (cell.row as i32 == r2 && cell.col as i32 == c2)
+                    (curr_cell.row as i32 == r1 && curr_cell.col as i32 == c1) ||
+                    (curr_cell.row as i32 == r2 && curr_cell.col as i32 == c2)
                 };
-
-                let children: Vec<CellRef> = cell.child_list.iter()
-                    .filter_map(|weak| weak.upgrade())
-                    .collect();
-
-                (in_range, children)
+                
+                // Return both values as a tuple
+                (cycle_detected, curr_cell.child_list.clone())
+            } else {
+                // If cell doesn't exist, no cycle is possible
+                (false, Vec::new())
             };
-
-            // Now that curr_cell.borrow() is dropped, call bfs_restore if needed
+            
+            // Check if we've found a cycle
             if in_range {
                 bfs_restore(sheet, r, c);
                 return true; // Cycle detected
             }
-
-            // Otherwise, proceed normally
-            for child in children {
-                let is_visited = child.borrow().is_visited;
+            
+            // Process each child
+            for (child_row, child_col) in children {
+                let is_visited = if let Some(cell) = sheet.get_cell(child_row, child_col) {
+                    cell.is_visited
+                } else {
+                    continue;
+                };
+                
                 if is_visited == 0 {
-                    {
-                        let mut child_mut = child.borrow_mut();
-                        child_mut.is_visited = 1;
+                    if let Some(cell) = sheet.get_cell_mut(child_row, child_col) {
+                        cell.is_visited = 1;
                     }
-                    enqueue(&mut queue, child);
+                    enqueue(&mut queue, (child_row, child_col));
                 }
             }
         }
@@ -71,56 +70,50 @@ pub fn check_for_cycle(
     false  // No cycle detected
 }
 
-pub fn bfs_restore(sheet: &Sheet, r: usize, c: usize) {
+pub fn bfs_restore(sheet: &mut Sheet, r: usize, c: usize) {
     let mut queue = create_queue();
     
     // Initialize with first cell
-    if let Some(cell) = sheet.get_cell(r, c) {
-        // Process the initial cell
-        {
-            let mut cell_mut = cell.borrow_mut();
-            cell_mut.is_visited = 0;
-        }
-        enqueue(&mut queue, Rc::clone(&cell));
+    if let Some(cell) = sheet.get_cell_mut(r, c) {
+        cell.is_visited = 0;
     } else {
         return;
     }
     
+    enqueue(&mut queue, (r, c));
+    
+    // Reset all visited flags
     while !is_queue_empty(&queue) {
-        if let Some(curr_cell) = dequeue(&mut queue) {
-            // First collect all child pointers without checking their state
-            let children: Vec<CellRef> = {
-                curr_cell.borrow().child_list.iter()
-                    .filter_map(|weak| weak.upgrade().map(|rc| Rc::clone(&rc)))
-                    .collect()
+        if let Some((curr_row, curr_col)) = dequeue(&mut queue) {
+            // Get children before we modify the current cell
+            let children = if let Some(cell) = sheet.get_cell(curr_row, curr_col) {
+                cell.child_list.clone()
+            } else {
+                continue;
             };
             
-            // Process each child directly
-            for child in children {
+            // Process each child
+            for (child_row, child_col) in children {
+                let needs_reset = if let Some(cell) = sheet.get_cell(child_row, child_col) {
+                    cell.is_visited == 1
+                } else {
+                    false
+                };
                 
-                // Check if we need to reset this cell
-                let is_visited = {
-                    let child_ref = child.borrow();
-                    child_ref.is_visited
-                }; // Explicitly drop the borrow
-                
-                if is_visited == 1 {
-                    // Reset the flag
-                    {
-                        let mut child_mut = child.borrow_mut();
-                        child_mut.is_visited = 0;
-                    } // Explicitly drop the mutable borrow
-                    
-                    // Then enqueue after dropping the borrow
-                    enqueue(&mut queue, Rc::clone(&child));
+                if needs_reset {
+                    if let Some(cell) = sheet.get_cell_mut(child_row, child_col) {
+                        cell.is_visited = 0;
+                    }
+                    enqueue(&mut queue, (child_row, child_col));
                 }
             }
         }
     }
 }
 
-// Extract cell range from expression
+// Extract cell range from expression - unchanged
 pub fn extract_range(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32) {
+    // This function operates only on strings, not cells, so no changes needed
     let mut chars = expr.trim().chars().peekable();
     let mut cell_ref = String::new();
     
@@ -191,8 +184,9 @@ pub fn extract_range(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &
     }
 }
 
-// Extract argument from SLEEP function
+// Extract argument from SLEEP function - unchanged
 pub fn extract_sleep_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32) {
+    // This function operates only on strings
     let mut chars = expr.trim().chars().peekable();
     let mut cell_ref = String::new();
     
@@ -234,10 +228,7 @@ pub fn extract_sleep_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c
 }
 
 // Validate formula by checking for cycles
-pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type: i32) -> bool {
-    let cell_row = cell.borrow().row;
-    let cell_col = cell.borrow().col;
-    
+pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, formula_type: i32) -> bool {
     if formula_type == 2 {
         let mut r1 = 0;
         let mut c1 = 0;
@@ -247,28 +238,16 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
            expr.starts_with("AVG(") || expr.starts_with("SUM(") {
             extract_range(&expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
-            // println!("r1: {}, c1: {}, r2: {}, c2: {}", r1, c1, r2, c2);
-            // Convert i32 to usize safely
-            let cell_row_usize = cell_row as usize;  
-            let cell_col_usize = cell_col as usize;
-            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true);
-
+            return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, true);
         } else if expr.starts_with("STDEV(") {
             extract_range(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
-            // Convert i32 to usize safely
-            let cell_row_usize = cell_row as usize;  
-            let cell_col_usize = cell_col as usize;
-            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, true);
-
+            return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, true);
         } else if expr.starts_with("SLEEP(") {
             extract_sleep_arg(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             if r1 == -1 {
                 return true;
             } else {
-                // Convert i32 to usize safely
-                let cell_row_usize = cell_row as usize;  
-                let cell_col_usize = cell_col as usize;
-                return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false);
+                return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
             }
         }
     } else if formula_type == 1 || formula_type == 0 {
@@ -278,15 +257,10 @@ pub fn is_valid_formula(sheet: &Sheet, cell: &CellRef, expr: &str, formula_type:
         let mut c2 = 0;
         
         extract_range(expr, &mut r1, &mut c1, &mut r2, &mut c2);
-        // print r1, c1, r2, c2
-        // println!("r1: {}, c1: {}, r2: {}, c2: {}", r1, c1, r2, c2);
         if r1 == -1 {
             return true;
         } else {
-            // Convert i32 to usize safely
-            let cell_row_usize = cell_row as usize;  
-            let cell_col_usize = cell_col as usize;
-            return !check_for_cycle(sheet, cell_row_usize, cell_col_usize, r1, c1, r2, c2, false);
+            return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
         }
     }
     

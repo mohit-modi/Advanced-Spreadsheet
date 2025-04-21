@@ -1,25 +1,16 @@
-use std::rc::Rc;
-use std::cell::RefCell;
 use std::collections::VecDeque;
-use crate::cell::Cell;
 
-// Type aliases
-pub type CellRef = Rc<RefCell<Cell>>;
-
-// Node structure (needed for compatibility with other code)
-pub struct Node {
-    pub cell: CellRef,
-    pub next: Option<Box<Node>>,
-}
+// Define CellIndex to replace CellRef
+pub type CellIndex = (usize, usize);
 
 // Stack implementation
 pub struct Stack {
-    elements: Vec<CellRef>,
+    elements: Vec<CellIndex>,
 }
 
 // Queue implementation
 pub struct Queue {
-    elements: VecDeque<CellRef>,
+    elements: VecDeque<CellIndex>,
 }
 
 // Stack implementations
@@ -28,11 +19,11 @@ impl Stack {
         Stack { elements: Vec::new() }
     }
     
-    pub fn push(&mut self, cell: CellRef) {
-        self.elements.push(cell);
+    pub fn push(&mut self, index: CellIndex) {
+        self.elements.push(index);
     }
     
-    pub fn pop(&mut self) -> Option<CellRef> {
+    pub fn pop(&mut self) -> Option<CellIndex> {
         self.elements.pop()
     }
     
@@ -47,11 +38,11 @@ impl Queue {
         Queue { elements: VecDeque::new() }
     }
     
-    pub fn enqueue(&mut self, cell: CellRef) {
-        self.elements.push_back(cell);
+    pub fn enqueue(&mut self, index: CellIndex) {
+        self.elements.push_back(index);
     }
     
-    pub fn dequeue(&mut self) -> Option<CellRef> {
+    pub fn dequeue(&mut self) -> Option<CellIndex> {
         self.elements.pop_front()
     }
     
@@ -60,16 +51,16 @@ impl Queue {
     }
 }
 
-// Public API functions that match the C API
+// Public API functions
 pub fn create_stack() -> Stack {
     Stack::new()
 }
 
-pub fn push(stack: &mut Stack, cell: CellRef) {
-    stack.push(cell);
+pub fn push(stack: &mut Stack, index: CellIndex) {
+    stack.push(index);
 }
 
-pub fn pop(stack: &mut Stack) -> Option<CellRef> {
+pub fn pop(stack: &mut Stack) -> Option<CellIndex> {
     stack.pop()
 }
 
@@ -81,11 +72,11 @@ pub fn create_queue() -> Queue {
     Queue::new()
 }
 
-pub fn enqueue(queue: &mut Queue, cell: CellRef) {
-    queue.enqueue(cell);
+pub fn enqueue(queue: &mut Queue, index: CellIndex) {
+    queue.enqueue(index);
 }
 
-pub fn dequeue(queue: &mut Queue) -> Option<CellRef> {
+pub fn dequeue(queue: &mut Queue) -> Option<CellIndex> {
     queue.dequeue()
 }
 

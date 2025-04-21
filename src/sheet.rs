@@ -1,15 +1,16 @@
-use crate::cell::{Cell, CellRef};
+use crate::cell::Cell;
 
 const MAX_VIEW_ROWS: usize = 10;
 const MAX_VIEW_COLS: usize = 10;
 const MAX_CELL_REF_LEN: usize = 6; // Supports up to ZZZ999
 
+#[derive(Clone)]
 pub struct Sheet {
-    cells: Vec<Vec<CellRef>>,
+    cells: Vec<Vec<Cell>>, // Direct ownership of cells
     rows: usize,
     cols: usize,
-    view_row: usize,  // Current viewport start row (0-based)
-    view_col: usize,  // Current viewport start column (0-based)
+    view_row: usize,
+    view_col: usize,
     output_enabled: bool,
 }
 
@@ -25,7 +26,7 @@ impl Sheet {
         for r in 0..rows {
             let mut row = Vec::with_capacity(cols);
             for c in 0..cols {
-                row.push(Cell::new_ref(r as i32, c as i32));
+                row.push(Cell::new(r as i32, c as i32));
             }
             cells.push(row);
         }
@@ -81,7 +82,7 @@ impl Sheet {
                     break;
                 }
                 
-                let cell = self.cells[r][c].borrow();
+                let cell = &self.cells[r][c];
                 if !cell.is_valid_value {
                     print!("ERR       ");
                 } else {
@@ -90,24 +91,6 @@ impl Sheet {
             }
             println!();
         }
-
-        // Print cell children for all parents
-        // for r in 0..self.rows {
-        //     for c in 0..self.cols {
-        //     let cell = self.cells[r][c].borrow();
-        //     if !cell.child_list.is_empty() {
-        //         print!("Children of ({},{}): ", r, c);
-        //         for child in &cell.child_list {
-        //         let upgraded = child.upgrade().unwrap();
-        //         let child_cell = upgraded.borrow();
-        //         print!("({},{}) ", child_cell.row, child_cell.col);
-        //         }
-        //         println!();
-        //     }
-        //     }
-        // }
-
-
     }
 
     /// Scroll the viewport in the specified direction
@@ -162,8 +145,8 @@ impl Sheet {
         false
     }
 
-    /// Get a reference to a cell by its coordinates
-    pub fn get_cell(&self, row: usize, col: usize) -> Option<&CellRef> {
+    /// Get an immutable reference to a cell by its coordinates
+    pub fn get_cell(&self, row: usize, col: usize) -> Option<&Cell> {
         if row < self.rows && col < self.cols {
             Some(&self.cells[row][col])
         } else {
@@ -171,8 +154,17 @@ impl Sheet {
         }
     }
 
+    /// Get a mutable reference to a cell by its coordinates
+    pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
+        if row < self.rows && col < self.cols {
+            Some(&mut self.cells[row][col])
+        } else {
+            None
+        }
+    }
+
     /// Get a reference to a cell by its cell reference (e.g., "A1")
-    pub fn get_cell_by_ref(&self, cell_ref: &str) -> Option<&CellRef> {
+    pub fn get_cell_by_ref(&self, cell_ref: &str) -> Option<&Cell> {
         if let Some((row, col)) = Self::parse_cell_ref(cell_ref) {
             self.get_cell(row, col)
         } else {

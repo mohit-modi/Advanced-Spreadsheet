@@ -39,7 +39,7 @@ fn main() {
         return;
     }
     
-    // Create spreadsheet
+    // Create spreadsheet with direct cell ownership
     let mut sheet = match create_sheet(rows, cols) {
         Some(s) => s,
         None => {
@@ -96,17 +96,17 @@ fn main() {
                 scroll_to_cell(&mut sheet, cell_ref);
             },
             CommandType::Assignment => {
-                if !evaluate_assignment(&sheet, &input, false) {
+                if !evaluate_assignment(&mut sheet, &input, false) {
                     cycle_detected = true;
                 }
             },
             CommandType::Arithmetic => {
-                if !evaluate_arithmetic(&sheet, &input, false) {
+                if !evaluate_arithmetic(&mut sheet, &input, false) {
                     cycle_detected = true;
                 }
             },
             CommandType::Function => {
-                if !evaluate_function(&sheet, &input, false) {
+                if !evaluate_function(&mut sheet, &input, false) {
                     cycle_detected = true;
                 }
             },

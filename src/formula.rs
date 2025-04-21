@@ -1,77 +1,95 @@
-use std::rc::Rc;
 use std::thread::sleep;
 use std::time::Duration;
 use std::cmp::{min, max};
 
 use crate::sheet::Sheet;
-use crate::cell::CellRef;
 use crate::utils::{create_stack, push, pop, is_stack_empty};
 use crate::cycle_check::{extract_parents, is_valid_formula, bfs_restore};
+use crate::cell::{make_child, delete_child};
 
 // DFS topological sort to find evaluation order
-pub fn dfs_toposort(sheet: &Sheet, stack: &mut crate::utils::Stack, cell: &CellRef) {
-    if cell.borrow().is_visited == 1 {
+pub fn dfs_toposort(sheet: &mut Sheet, stack: &mut crate::utils::Stack, row: usize, col: usize) {
+    // Get the current cell's visit status
+    let is_visited = if let Some(cell) = sheet.get_cell(row, col) {
+        cell.is_visited == 1
+    } else {
         return;
+    };
+    
+    if is_visited {
+        return;
+    }
+    
+    // Get child list
+    let children = if let Some(cell) = sheet.get_cell(row, col) {
+        cell.child_list.clone()
+    } else {
+        return;
+    };
+    
+    // Mark as visited
+    if let Some(cell) = sheet.get_cell_mut(row, col) {
+        cell.is_visited = 1;
     }
     
     // Visit all children first
-    for weak_ref in &cell.borrow().child_list {
-        if let Some(child) = weak_ref.upgrade() {
-            if child.borrow().is_visited == 0 {
-                dfs_toposort(sheet, stack, &child);
-            }
-        }
+    for (child_row, child_col) in children {
+        dfs_toposort(sheet, stack, child_row, child_col);
     }
     
-    // Mark as visited and add to stack
-    cell.borrow_mut().is_visited = 1;
-    push(stack, Rc::clone(cell));
+    // Add to stack
+    push(stack, (row, col));
 }
 
 // Update dependent cells when a cell's value changes
-pub fn update_cell_children(sheet: &Sheet, r: usize, c: usize) {
-    let cell = match sheet.get_cell(r, c) {
-        Some(cell) => Rc::clone(cell),
-        None => return,
+pub fn update_cell_children(sheet: &mut Sheet, r: usize, c: usize) {
+    // Check if cell has children
+    let has_children = if let Some(cell) = sheet.get_cell(r, c) {
+        !cell.child_list.is_empty()
+    } else {
+        return;
     };
     
-    if cell.borrow().child_list.is_empty() {
+    if !has_children {
         return;
     }
     
+    // Create stack for topological sort
     let mut stack = create_stack();
-    dfs_toposort(sheet, &mut stack, &cell);
+    dfs_toposort(sheet, &mut stack, r, c);
     
     // Pop the first cell (current cell) as it's already evaluated
     pop(&mut stack);
     
     // Reevaluate cells in topological order
     while !is_stack_empty(&stack) {
-        if let Some(cell) = pop(&mut stack) {
-            reevaluate_cell(sheet, &cell);
+        if let Some((cell_row, cell_col)) = pop(&mut stack) {
+            reevaluate_cell(sheet, cell_row, cell_col);
         }
     }
     
+    // Reset visited flags
     bfs_restore(sheet, r, c);
 }
 
 // Reevaluate a cell based on its formula
-pub fn reevaluate_cell(sheet: &Sheet, cell: &CellRef) {
-    // Store the formula info locally before borrowing
-
-    // print reevaluating cell
-    // println!("Reevaluating cell: {:?},{:?}", cell.borrow().row, cell.borrow().col);
+pub fn reevaluate_cell(sheet: &mut Sheet, row: usize, col: usize) {
+    // Get formula information
     let formula;
     let formula_type;
     let has_formula;
-    
+    // println!("Reevaluating cell ({}, {})", row, col);
     // First scope: read the formula data
     {
-        let cell_ref = cell.borrow();
-        has_formula = cell_ref.has_formula;
-        formula = cell_ref.formula.clone();
-        formula_type = cell_ref.formula_type;
-    } // Borrow is dropped here
+        let cell = match sheet.get_cell(row, col) {
+            Some(c) => c,
+            None => return,
+        };
+        
+        has_formula = cell.has_formula;
+        formula = cell.formula.clone();
+        formula_type = cell.formula_type;
+    }
     
     // Now evaluate without holding the borrow
     if has_formula {
@@ -86,7 +104,7 @@ pub fn reevaluate_cell(sheet: &Sheet, cell: &CellRef) {
 }
 
 // Evaluate simple assignments like "A1=123" or "A1=B2"
-pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
+pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
     // Split at equals sign
     let parts: Vec<&str> = cell_ref.split('=').collect();
     if parts.len() != 2 {
@@ -102,53 +120,54 @@ pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         None => return false,
     };
     
-    let target = match sheet.get_cell(row, col) {
-        Some(cell) => Rc::clone(cell),
-        None => return false,
-    };
-    
     // Handle formula validation and cleanup
     if !is_recalculate {
-        if !is_valid_formula(sheet, &target, expr, 0) {
+        if !is_valid_formula(sheet, row, col, expr, 0) {
             return false;
         }
         
         // Clean up previous formula if exists
-        cleanup_old_formula(sheet, &target);
+        cleanup_old_formula(sheet, row, col);
     }
     
     // Process the expression
     if expr.starts_with(|c: char| c.is_ascii_alphabetic()) {
         // Cell reference assignment (A1=B1)
-        let source_cell = match Sheet::parse_cell_ref(expr) {
-            Some((r, c)) => match sheet.get_cell(r, c) {
-                Some(cell) => Rc::clone(cell),
-                None => return false,
-            },
+        let (source_row, source_col) = match Sheet::parse_cell_ref(expr) {
+            Some(pos) => pos,
             None => return false,
         };
         
+        let source_value;
+        let source_valid;
+        
+        // Get source cell information
+        if let Some(source_cell) = sheet.get_cell(source_row, source_col) {
+            source_value = source_cell.value;
+            source_valid = source_cell.is_valid_value;
+        } else {
+            return false;
+        }
+        
         if !is_recalculate {
             // Set up dependency
-            make_child(sheet, &source_cell, &target);
+            make_child(sheet, source_row, source_col, row, col);
             
             // Update formula info
-            let mut target_mut = target.borrow_mut();
-            target_mut.has_formula = true;
-            target_mut.formula = Some(cell_ref.to_string());
-            target_mut.formula_type = 0;
+            if let Some(target) = sheet.get_cell_mut(row, col) {
+                target.has_formula = true;
+                target.formula = Some(cell_ref.to_string());
+                target.formula_type = 0;
+            }
         }
         
         // Copy value
-        let source_value = source_cell.borrow().value;
-        let source_valid = source_cell.borrow().is_valid_value;
-        
-        let mut target_mut = target.borrow_mut();
-        target_mut.value = source_value;
-        target_mut.is_valid_value = source_valid;
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.value = source_value;
+            target.is_valid_value = source_valid;
+        }
         
         if !is_recalculate {
-            drop(target_mut); // Release the borrow before calling update
             update_cell_children(sheet, row, col);
         }
     } else {
@@ -156,15 +175,17 @@ pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         let value = expr.parse::<i32>().unwrap_or(0);
         
         if !is_recalculate {
-            target.borrow_mut().has_formula = false;
+            if let Some(target) = sheet.get_cell_mut(row, col) {
+                target.has_formula = false;
+            }
         }
         
-        let mut target_mut = target.borrow_mut();
-        target_mut.value = value;
-        target_mut.is_valid_value = true;
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.value = value;
+            target.is_valid_value = true;
+        }
         
         if !is_recalculate {
-            drop(target_mut); // Release the borrow before calling update
             update_cell_children(sheet, row, col);
         }
     }
@@ -173,7 +194,7 @@ pub fn evaluate_assignment(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
 }
 
 // Evaluate arithmetic operations like "A1=B1+C1"
-pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
+pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
     // Split at equals sign
     let parts: Vec<&str> = cell_ref.split('=').collect();
     if parts.len() != 2 {
@@ -189,19 +210,14 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         None => return false,
     };
     
-    let target = match sheet.get_cell(row, col) {
-        Some(cell) => Rc::clone(cell),
-        None => return false,
-    };
-    
     // Validate formula and clean up old dependencies if not recalculating
     if !is_recalculate {
-        if !is_valid_formula(sheet, &target, expr, 1) {
+        if !is_valid_formula(sheet, row, col, expr, 1) {
             return false;
         }
         
         // Clean up old formula data
-        cleanup_old_formula(sheet, &target);
+        cleanup_old_formula(sheet, row, col);
     }
 
     // Parse first operand
@@ -286,14 +302,12 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         };
         
         if !is_recalculate {
-            if let Some(cell) = sheet.get_cell(r1, c1) {
-                make_child(sheet, cell, &target);
-            }
+            make_child(sheet, r1, c1, row, col);
         }
         
         if let Some(cell) = sheet.get_cell(r1, c1) {
-            if cell.borrow().is_valid_value {
-                first_value = first_sign * cell.borrow().value;
+            if cell.is_valid_value {
+                first_value = first_sign * cell.value;
             } else {
                 first_valid = false;
             }
@@ -314,14 +328,12 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
         };
         
         if !is_recalculate {
-            if let Some(cell) = sheet.get_cell(r2, c2) {
-                make_child(sheet, cell, &target);
-            }
+            make_child(sheet, r2, c2, row, col);
         }
         
         if let Some(cell) = sheet.get_cell(r2, c2) {
-            if cell.borrow().is_valid_value {
-                second_value = second_sign * cell.borrow().value;
+            if cell.is_valid_value {
+                second_value = second_sign * cell.value;
             } else {
                 second_valid = false;
             }
@@ -332,14 +344,14 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
 
     // Store formula information if not recalculating
     if !is_recalculate {
-        if !first_check_cell && !second_check_cell {
-            target.borrow_mut().has_formula = false;
-        } else {
-            let mut target_mut = target.borrow_mut();
-            target_mut.has_formula = true;
-            target_mut.formula = Some(cell_ref.to_string());
-            target_mut.formula_type = 1;
-            drop(target_mut); // Explicitly drop the borrow
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            if !first_check_cell && !second_check_cell {
+                target.has_formula = false;
+            } else {
+                target.has_formula = true;
+                target.formula = Some(cell_ref.to_string());
+                target.formula_type = 1;
+            }
         }
     }
 
@@ -351,10 +363,9 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
             '*' => first_value * second_value,
             '/' => {
                 if second_value == 0 {
-                    // Set invalid flag in a separate scope
-                    {
-                        let mut target_mut = target.borrow_mut();
-                        target_mut.is_valid_value = false;
+                    // Set invalid flag
+                    if let Some(target) = sheet.get_cell_mut(row, col) {
+                        target.is_valid_value = false;
                     }
                     
                     if !is_recalculate {
@@ -367,24 +378,19 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
             _ => return false,
         };
 
-        // Copy result value to avoid borrowing issues
-        let computed_result = result; // Store the result in a local variable
-        
-        // Set the target's value in a separate scope
-        {
-            let mut target_mut = target.borrow_mut();
-            target_mut.value = computed_result;
-            target_mut.is_valid_value = true;
+        // Store the result
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.value = result;
+            target.is_valid_value = true;
         }
         
         if !is_recalculate {
             update_cell_children(sheet, row, col);
         }
     } else {
-        // Set invalid flag in a separate scope
-        {
-            let mut target_mut = target.borrow_mut();
-            target_mut.is_valid_value = false;
+        // Set invalid flag
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.is_valid_value = false;
         }
         
         if !is_recalculate {
@@ -396,7 +402,7 @@ pub fn evaluate_arithmetic(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) 
 }
 
 // Evaluate functions like SUM, MIN, MAX, etc.
-pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
+pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
     // Split at equals sign
     let parts: Vec<&str> = cell_ref.split('=').collect();
     if parts.len() != 2 {
@@ -409,11 +415,6 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
     // Get target cell coordinates
     let (row, col) = match Sheet::parse_cell_ref(target_cell) {
         Some((r, c)) => (r, c),
-        None => return false,
-    };
-    
-    let target = match sheet.get_cell(row, col) {
-        Some(cell) => Rc::clone(cell),
         None => return false,
     };
     
@@ -441,11 +442,11 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
     
     // Clean up old formula data if not recalculating
     if !is_recalculate {
-        if !is_valid_formula(sheet, &target, expr, 2) {
+        if !is_valid_formula(sheet, row, col, expr, 2) {
             return false;
         }
         
-        cleanup_old_formula(sheet, &target);
+        cleanup_old_formula(sheet, row, col);
     }
     
     // Handle SLEEP function
@@ -455,7 +456,10 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
         let arg = &expr[arg_start..arg_start + arg_len].trim();
         
         if arg.is_empty() {
-            target.borrow_mut().is_valid_value = false;
+            if let Some(target) = sheet.get_cell_mut(row, col) {
+                target.is_valid_value = false;
+            }
+            
             if !is_recalculate {
                 update_cell_children(sheet, row, col);
             }
@@ -471,35 +475,22 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
             };
             
             if !is_recalculate {
-                if let Some(cell) = sheet.get_cell(r, c) {
-                    make_child(sheet, cell, &target);
-                }
+                make_child(sheet, r, c, row, col);
                 
-                // Set formula info in a separate scope
-                {
-                    let mut target_mut = target.borrow_mut();
-                    target_mut.has_formula = true;
-                    target_mut.formula = Some(cell_ref.to_string());
-                    target_mut.formula_type = 2;
+                if let Some(target) = sheet.get_cell_mut(row, col) {
+                    target.has_formula = true;
+                    target.formula = Some(cell_ref.to_string());
+                    target.formula_type = 2;
                 }
             }
             
             if let Some(cell) = sheet.get_cell(r, c) {
-                let is_valid;
-                let value;
-
-                // First scope: check validity
-                {
-                    let cell_ref = cell.borrow();
-                    is_valid = cell_ref.is_valid_value;
-                    value = cell_ref.value;
-                }
+                let is_valid = cell.is_valid_value;
+                let value = cell.value;
 
                 if !is_valid {
-                    // Set invalid flag in a separate scope
-                    {
-                        let mut target_mut = target.borrow_mut();
-                        target_mut.is_valid_value = false;
+                    if let Some(target) = sheet.get_cell_mut(row, col) {
+                        target.is_valid_value = false;
                     }
                     
                     if !is_recalculate {
@@ -510,11 +501,9 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
                 
                 // Ensure sleep value is non-negative
                 if value < 0 {
-                    // Set value in a separate scope
-                    {
-                        let mut target_mut = target.borrow_mut();
-                        target_mut.value = value;
-                        target_mut.is_valid_value = true;
+                    if let Some(target) = sheet.get_cell_mut(row, col) {
+                        target.value = value;
+                        target.is_valid_value = true;
                     }
                     
                     if !is_recalculate {
@@ -526,11 +515,9 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
                 // Perform sleep
                 sleep(Duration::from_secs(value as u64));
                 
-                // Set value in a separate scope
-                {
-                    let mut target_mut = target.borrow_mut();
-                    target_mut.value = value;
-                    target_mut.is_valid_value = true;
+                if let Some(target) = sheet.get_cell_mut(row, col) {
+                    target.value = value;
+                    target.is_valid_value = true;
                 }
                 
                 if !is_recalculate {
@@ -540,13 +527,18 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
         } else {
             // Handle numeric constant
             if !is_recalculate {
-                target.borrow_mut().has_formula = false;
+                if let Some(target) = sheet.get_cell_mut(row, col) {
+                    target.has_formula = false;
+                }
             }
             
             let value_str = arg.trim_start_matches('+');
             if !value_str.chars().next().unwrap_or(' ').is_digit(10) && 
                value_str.chars().next().unwrap_or(' ') != '-' {
-                target.borrow_mut().is_valid_value = false;
+                if let Some(target) = sheet.get_cell_mut(row, col) {
+                    target.is_valid_value = false;
+                }
+                
                 if !is_recalculate {
                     update_cell_children(sheet, row, col);
                 }
@@ -560,11 +552,12 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
                 sleep(Duration::from_secs(value as u64));
             }
             
-            let mut target_mut = target.borrow_mut();
-            target_mut.value = value;
-            target_mut.is_valid_value = true;
+            if let Some(target) = sheet.get_cell_mut(row, col) {
+                target.value = value;
+                target.is_valid_value = true;
+            }
+            
             if !is_recalculate {
-                drop(target_mut);
                 update_cell_children(sheet, row, col);
             }
         }
@@ -574,10 +567,11 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
     
     // Set up formula data for range functions
     if !is_recalculate {
-        let mut target_mut = target.borrow_mut();
-        target_mut.has_formula = true;
-        target_mut.formula = Some(cell_ref.to_string());
-        target_mut.formula_type = 2;
+        if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.has_formula = true;
+            target.formula = Some(cell_ref.to_string());
+            target.formula_type = 2;
+        }
     }
     
     // Get range coordinates
@@ -600,7 +594,7 @@ pub fn evaluate_function(sheet: &Sheet, cell_ref: &str, is_recalculate: bool) ->
 }
 
 // For MIN, MAX, SUM, AVG, STDEV functions, implement range-based operations
-pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
+pub fn min_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
     let r_min = min(r1, r2) as usize;
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
@@ -608,20 +602,19 @@ pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 
     let mut min_val = i32::MAX;
     let mut all_valid = true;
+    let mut parent_cells = Vec::new(); // Store cells that need relationships
     
-    // Iterate through range
+    // First pass: validate and collect values
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    if let Some(target) = sheet.get_cell(r, c) {
-                        make_child(sheet, parent, target);
-                    }
+                    // Store for later processing
+                    parent_cells.push((i, j));
                 }
                 
-                if parent.borrow().is_valid_value {
-                    min_val = min(min_val, parent.borrow().value);
+                if parent.is_valid_value {
+                    min_val = min(min_val, parent.value);
                 } else {
                     all_valid = false;
                     break;
@@ -633,26 +626,31 @@ pub fn min_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
         }
     }
     
+    // Second pass: create parent-child relationships
+    if !is_recalculate {
+        for (i, j) in parent_cells {
+            make_child(sheet, i, j, r, c);
+        }
+    }
+    
     // Update target cell
-    if let Some(target) = sheet.get_cell(r, c) {
-        let mut target_mut = target.borrow_mut();
+    if let Some(target) = sheet.get_cell_mut(r, c) {
         if all_valid {
-            target_mut.value = min_val;
-            target_mut.is_valid_value = true;
+            target.value = min_val;
+            target.is_valid_value = true;
         } else {
-            target_mut.is_valid_value = false;
+            target.is_valid_value = false;
         }
-        
-        if !is_recalculate {
-            drop(target_mut);
-            update_cell_children(sheet, r, c);
-        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
     }
     
     true
 }
 
-pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
+pub fn max_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
     let r_min = min(r1, r2) as usize;
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
@@ -660,20 +658,19 @@ pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 
     let mut max_val = i32::MIN;
     let mut all_valid = true;
+    let mut parent_cells = Vec::new(); // Store cells that need relationships
     
-    // Iterate through range
+    // First pass: validate and collect values
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    if let Some(target) = sheet.get_cell(r, c) {
-                        make_child(sheet, parent, target);
-                    }
+                    // Store for later processing
+                    parent_cells.push((i, j));
                 }
                 
-                if parent.borrow().is_valid_value {
-                    max_val = max(max_val, parent.borrow().value);
+                if parent.is_valid_value {
+                    max_val = max(max_val, parent.value);
                 } else {
                     all_valid = false;
                     break;
@@ -685,28 +682,31 @@ pub fn max_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
         }
     }
     
-    // Update target cell
-    if let Some(target) = sheet.get_cell(r, c) {
-        // Always scope mutable borrows
-        {
-            let mut target_mut = target.borrow_mut();
-            if all_valid {
-                target_mut.value = max_val;
-                target_mut.is_valid_value = true;
-            } else {
-                target_mut.is_valid_value = false;
-            }
-        } // Borrow is always dropped here
-        
-        if !is_recalculate {
-            update_cell_children(sheet, r, c);
+    // Second pass: create parent-child relationships
+    if !is_recalculate {
+        for (i, j) in parent_cells {
+            make_child(sheet, i, j, r, c);
         }
+    }
+    
+    // Update target cell
+    if let Some(target) = sheet.get_cell_mut(r, c) {
+        if all_valid {
+            target.value = max_val;
+            target.is_valid_value = true;
+        } else {
+            target.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
     }
     
     true
 }
 
-pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
+pub fn sum_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
     let r_min = min(r1, r2) as usize;
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
@@ -714,20 +714,19 @@ pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
 
     let mut sum = 0;
     let mut all_valid = true;
+    let mut parent_cells = Vec::new(); // Store cells that need relationships
     
-    // Iterate through range
+    // First pass: validate and collect values
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    if let Some(target) = sheet.get_cell(r, c) {
-                        make_child(sheet, parent, target);
-                    }
+                    // Store for later processing
+                    parent_cells.push((i, j));
                 }
                 
-                if parent.borrow().is_valid_value {
-                    sum += parent.borrow().value;
+                if parent.is_valid_value {
+                    sum += parent.value;
                 } else {
                     all_valid = false;
                     break;
@@ -739,24 +738,29 @@ pub fn sum_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
         }
     }
     
+    // Second pass: create parent-child relationships
+    if !is_recalculate {
+        for (i, j) in parent_cells {
+            make_child(sheet, i, j, r, c);
+        }
+    }
+    
     // Update target cell
-    if let Some(target) = sheet.get_cell(r, c) {
-        let mut target_mut = target.borrow_mut();
-        target_mut.is_valid_value = all_valid;
+    if let Some(target) = sheet.get_cell_mut(r, c) {
+        target.is_valid_value = all_valid;
         if all_valid {
-            target_mut.value = sum;
+            target.value = sum;
         }
-        
-        if !is_recalculate {
-            drop(target_mut);
-            update_cell_children(sheet, r, c);
-        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
     }
     
     true
 }
 
-pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
+pub fn avg_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
     let r_min = min(r1, r2) as usize;
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
@@ -765,20 +769,19 @@ pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
     let mut sum = 0;
     let mut count = 0;
     let mut all_valid = true;
+    let mut parent_cells = Vec::new(); // Store cells that need relationships
     
-    // Iterate through range
+    // First pass: validate and collect values
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    if let Some(target) = sheet.get_cell(r, c) {
-                        make_child(sheet, parent, target);
-                    }
+                    // Store for later processing
+                    parent_cells.push((i, j));
                 }
                 
-                if parent.borrow().is_valid_value {
-                    sum += parent.borrow().value;
+                if parent.is_valid_value {
+                    sum += parent.value;
                     count += 1;
                 } else {
                     all_valid = false;
@@ -791,24 +794,29 @@ pub fn avg_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c
         }
     }
     
+    // Second pass: create parent-child relationships
+    if !is_recalculate {
+        for (i, j) in parent_cells {
+            make_child(sheet, i, j, r, c);
+        }
+    }
+    
     // Update target cell
-    if let Some(target) = sheet.get_cell(r, c) {
-        let mut target_mut = target.borrow_mut();
-        target_mut.is_valid_value = all_valid && count > 0;
+    if let Some(target) = sheet.get_cell_mut(r, c) {
+        target.is_valid_value = all_valid && count > 0;
         if all_valid && count > 0 {
-            target_mut.value = sum / count;
+            target.value = sum / count;
         }
-        
-        if !is_recalculate {
-            drop(target_mut);
-            update_cell_children(sheet, r, c);
-        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
     }
     
     true
 }
 
-pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
+pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32, c2: i32, is_recalculate: bool) -> bool {
     let r_min = min(r1, r2) as usize;
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
@@ -818,20 +826,19 @@ pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32,
     let mut count = 0;
     let mut all_valid = true;
     let mut values = Vec::new();
+    let mut parent_cells = Vec::new(); // Store cells that need relationships
     
     // First pass: calculate sum and count
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            // Set up parent-child relationship
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    if let Some(target) = sheet.get_cell(r, c) {
-                        make_child(sheet, parent, target);
-                    }
+                    // Store for later processing
+                    parent_cells.push((i, j));
                 }
                 
-                if parent.borrow().is_valid_value {
-                    let value = parent.borrow().value;
+                if parent.is_valid_value {
+                    let value = parent.value;
                     values.push(value);
                     sum += value;
                     count += 1;
@@ -846,10 +853,16 @@ pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32,
         }
     }
     
+    // Second pass: create parent-child relationships
+    if !is_recalculate {
+        for (i, j) in parent_cells {
+            make_child(sheet, i, j, r, c);
+        }
+    }
+    
     // Update target cell
-    if let Some(target) = sheet.get_cell(r, c) {
-        let mut target_mut = target.borrow_mut();
-        target_mut.is_valid_value = all_valid && count > 1;
+    if let Some(target) = sheet.get_cell_mut(r, c) {
+        target.is_valid_value = all_valid && count > 1;
         
         if all_valid && count > 1 {
             let mean = sum / count;
@@ -864,30 +877,34 @@ pub fn stdev_range(sheet: &Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i32,
             
             // Calculate standard deviation
             let stdev = (variance.sqrt() + 0.5) as i32; // Round to nearest int
-            target_mut.value = stdev;
+            target.value = stdev;
         }
-        
-        if !is_recalculate {
-            drop(target_mut);
-            update_cell_children(sheet, r, c);
-        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
     }
     
     true
 }
 
-// Helper function to set up cell dependencies
-fn make_child(_sheet: &Sheet, parent: &CellRef, child: &CellRef) {
-    // Add weak reference from parent to child
-    crate::cell::make_child(parent, child);
-}
-
 // Helper function to clean up old formula dependencies
-fn cleanup_old_formula(sheet: &Sheet, cell: &CellRef) {
-    let cell_ref = cell.borrow();
+fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
+    let has_formula;
+    let formula;
+    let formula_type;
     
-    if cell_ref.has_formula {
-        if let Some(formula) = &cell_ref.formula {
+    // Get formula information
+    if let Some(cell) = sheet.get_cell(row, col) {
+        has_formula = cell.has_formula;
+        formula = cell.formula.clone();
+        formula_type = cell.formula_type;
+    } else {
+        return;
+    }
+    
+    if has_formula {
+        if let Some(formula_str) = formula {
             let mut r1 = 0;
             let mut c1 = 0;
             let mut r2 = 0;
@@ -895,39 +912,32 @@ fn cleanup_old_formula(sheet: &Sheet, cell: &CellRef) {
             let mut is_range = false;
             
             // Extract parent cells from the formula
-            let formula_str = formula.as_str();
             let equals_pos = formula_str.find('=').unwrap_or(0);
             let expr = &formula_str[(equals_pos + 1)..].trim();
             
-            extract_parents(sheet, expr, &mut r1, &mut c1, &mut r2, &mut c2, &mut is_range, cell_ref.formula_type);
+            extract_parents(sheet, expr, &mut r1, &mut c1, &mut r2, &mut c2, &mut is_range, formula_type);
             
             // Remove child dependencies
             if is_range {
                 for i in r1..=r2 {
                     for j in c1..=c2 {
-                        if let Some(parent) = sheet.get_cell(i as usize, j as usize) {
-                            crate::cell::delete_child(parent, cell);
-                        }
+                        delete_child(sheet, i as usize, j as usize, row, col);
                     }
                 }
             } else if r1 >= 0 && c1 >= 0 {
-                if let Some(parent) = sheet.get_cell(r1 as usize, c1 as usize) {
-                    crate::cell::delete_child(parent, cell);
-                }
+                delete_child(sheet, r1 as usize, c1 as usize, row, col);
                 
                 if (r1 != r2 || c1 != c2) && r2 >= 0 && c2 >= 0 {
-                    if let Some(parent) = sheet.get_cell(r2 as usize, c2 as usize) {
-                        crate::cell::delete_child(parent, cell);
-                    }
+                    delete_child(sheet, r2 as usize, c2 as usize, row, col);
                 }
             }
         }
     }
     
-    // Release borrow and reset formula information
-    drop(cell_ref);
-    let mut cell_mut = cell.borrow_mut();
-    cell_mut.formula = None;
-    cell_mut.formula_type = -1;
-    cell_mut.has_formula = false;
+    // Reset formula information
+    if let Some(cell) = sheet.get_cell_mut(row, col) {
+        cell.formula = None;
+        cell.formula_type = -1;
+        cell.has_formula = false;
+    }
 }
