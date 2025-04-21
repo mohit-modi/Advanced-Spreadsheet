@@ -46,3 +46,57 @@ fn test_queue_operations() {
     assert!(is_queue_empty(&queue));
     assert_eq!(dequeue(&mut queue), None);
 }
+
+#[test]
+fn test_stack_edge_cases() {
+    let mut stack = create_stack();
+    
+    // Test empty stack
+    assert!(is_stack_empty(&stack));
+    assert_eq!(pop(&mut stack), None);
+    
+    // Test with one element
+    push(&mut stack, (0, 0));
+    assert!(!is_stack_empty(&stack));
+    assert_eq!(pop(&mut stack), Some((0, 0)));
+    assert!(is_stack_empty(&stack));
+    
+    // Test multiple push and pop operations
+    for i in 0..100 {
+        push(&mut stack, (i, i));
+    }
+    assert!(!is_stack_empty(&stack));
+    
+    // Pop in reverse order
+    for i in (0..100).rev() {
+        assert_eq!(pop(&mut stack), Some((i, i)));
+    }
+    assert!(is_stack_empty(&stack));
+}
+
+#[test]
+fn test_queue_edge_cases() {
+    let mut queue = create_queue();
+    
+    // Test empty queue
+    assert!(is_queue_empty(&queue));
+    assert_eq!(dequeue(&mut queue), None);
+    
+    // Test with one element
+    enqueue(&mut queue, (0, 0));
+    assert!(!is_queue_empty(&queue));
+    assert_eq!(dequeue(&mut queue), Some((0, 0)));
+    assert!(is_queue_empty(&queue));
+    
+    // Test multiple enqueue and dequeue operations
+    for i in 0..100 {
+        enqueue(&mut queue, (i, i));
+    }
+    assert!(!is_queue_empty(&queue));
+    
+    // Dequeue in FIFO order
+    for i in 0..100 {
+        assert_eq!(dequeue(&mut queue), Some((i, i)));
+    }
+    assert!(is_queue_empty(&queue));
+}

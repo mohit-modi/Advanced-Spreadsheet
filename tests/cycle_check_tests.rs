@@ -2,7 +2,7 @@ use spreadsheet_backend::cycle_check::{
     check_for_cycle, bfs_restore, extract_range, extract_sleep_arg, is_valid_formula, extract_parents
 };
 use spreadsheet_backend::sheet::Sheet;
-use spreadsheet_backend::formula::evaluate_assignment;
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_function};
 
 #[test]
 fn test_cycle_detection() {
@@ -26,6 +26,30 @@ fn test_cycle_detection() {
     // Test with range
     let result = check_for_cycle(&mut sheet, 2, 2, 0, 0, 1, 1, true);
     assert!(!result); // No cycle in range
+}
+
+#[test]
+fn test_complex_cycle_detection() {
+    let mut sheet = Sheet::new(10, 10).unwrap();
+    
+    // Set up a complex dependency chain: A1 -> B1 -> C1 -> D1 -> A2
+    evaluate_assignment(&mut sheet, "A1=B1", false);
+    evaluate_assignment(&mut sheet, "B1=C1", false);
+    evaluate_assignment(&mut sheet, "C1=D1", false);
+    evaluate_assignment(&mut sheet, "D1=A2", false);
+    
+    let result = check_for_cycle(&mut sheet, 1, 0, 0, 0, 0, 0, false);
+    assert!(result); // Should detect cycle
+    
+    // Test cycle detection with ranges
+    let mut sheet = Sheet::new(10, 10).unwrap();
+    evaluate_assignment(&mut sheet, "A1=5", false);
+    evaluate_function(&mut sheet, "B1=SUM(A1:A3)", false);
+    evaluate_assignment(&mut sheet, "A2=B1", false);
+    
+    // This should detect a cycle because A2 is part of the range that B1 depends on
+    let result = check_for_cycle(&mut sheet, 1, 0, 0, 1, 0, 1, true);
+    assert!(result);
 }
 
 #[test]
@@ -113,6 +137,37 @@ fn test_extract_range() {
     assert_eq!(c1, -1);
     assert_eq!(r2, -1);
     assert_eq!(c2, -1);
+}
+
+#[test]
+fn test_extract_range_edge_cases() {
+    let mut r1 = -1;
+    let mut c1 = -1;
+    let mut r2 = -1;
+    let mut c2 = -1;
+    
+    // Test valid formats
+    extract_range("A1:B2", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    assert_eq!(r2, 1);
+    assert_eq!(c2, 1);
+    
+    // Test with spaces
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_range(" A2 : B1 ", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 1);
+    assert_eq!(c1, 0);
+    assert_eq!(r2, 0);
+    assert_eq!(c2, 1);
+    
+    // Test single cell (no colon)
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_range("A1:A1", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    assert_eq!(r2, 0);
+    assert_eq!(c2, 0);
 }
 
 #[test]

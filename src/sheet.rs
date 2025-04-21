@@ -217,6 +217,15 @@ impl Sheet {
     pub fn get_view_col(&self) -> usize {
         self.view_col
     }
+
+    pub fn set_output(&mut self, enabled: bool) {
+        self.output_enabled = enabled;
+    }
+    
+    /// Check if output is enabled
+    pub fn is_output_enabled(&self) -> bool {
+        self.output_enabled
+    }
 }
 
 // Functions that match the C API for compatibility

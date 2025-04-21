@@ -97,3 +97,93 @@ fn test_view_sheet() {
     view_sheet(&sheet, true);
     view_sheet(&sheet, false);
 }
+
+#[test]
+fn test_edge_case_cell_references() {
+    // Test extreme cases of cell reference parsing
+    
+    // Test maximum valid column (ZZZ)
+    let max_col = col_ref_to_index("ZZZ");
+    assert_eq!(max_col, Some(18277)); // 26³ + 26² + 26 - 1 = 18277
+    
+    // Test special column references
+    assert_eq!(parse_cell_ref("A1"), Some((0, 0)));
+    assert_eq!(parse_cell_ref("ZZ999"), Some((998, 701))); // ZZ = 26*26 + 25 = 701
+    assert_eq!(parse_cell_ref("AAA1"), Some((0, 702))); // AAA = 26*26 + 26 = 702
+}
+
+#[test]
+fn test_sheet_manipulation() {
+    let mut sheet = create_sheet(10, 10).unwrap();
+    
+    // Test setting and getting cell values
+    if let Some(cell) = sheet.get_cell_mut(0, 0) {
+        cell.value = 42;
+        cell.is_valid_value = true;
+    }
+    assert_eq!(sheet.get_cell(0, 0).unwrap().value, 42);
+    
+    // Test boundary conditions
+    assert!(sheet.get_cell(9, 9).is_some()); // Last valid cell
+    assert!(sheet.get_cell(10, 9).is_none()); // Just beyond rows
+    assert!(sheet.get_cell(9, 10).is_none()); // Just beyond columns
+    
+    // Test create_sheet with invalid dimensions
+    assert!(create_sheet(0, 10).is_none()); // Invalid rows
+    assert!(create_sheet(10, 0).is_none()); // Invalid columns
+    assert!(create_sheet(1000, 10).is_none()); // Rows too large
+    assert!(create_sheet(10, 20000).is_none()); // Columns too large
+    
+    // Test viewport edge cases
+    let mut sheet = create_sheet(5, 5).unwrap();
+    // Set initial viewport to 0,0
+    scroll_viewport(&mut sheet, 'h'); // Invalid direction - should do nothing
+    
+    // Try to scroll beyond edges
+    for _ in 0..20 {
+        scroll_viewport(&mut sheet, 'w'); // Scroll up 20 times
+    }
+    // Viewport should be at top
+    assert_eq!(sheet.get_view_row(), 0);
+    
+    for _ in 0..20 {
+        scroll_viewport(&mut sheet, 'a'); // Scroll left 20 times
+    }
+    // Viewport should be at left edge
+    assert_eq!(sheet.get_view_col(), 0);
+    
+    // Scroll down and right to edge
+    for _ in 0..20 {
+        scroll_viewport(&mut sheet, 's'); // Scroll down
+        scroll_viewport(&mut sheet, 'd'); // Scroll right
+    }
+    
+    // Test output toggling
+    sheet.set_output(false);
+    assert!(!sheet.is_output_enabled());
+    sheet.set_output(true);
+    assert!(sheet.is_output_enabled());
+}
+
+#[test]
+fn test_scroll_to_edge_cases() {
+    let mut sheet = create_sheet(100, 100).unwrap();
+    
+    // Test scrolling to valid cells
+    assert!(scroll_to_cell(&mut sheet, "A1"));
+    assert_eq!(sheet.get_view_row(), 0);
+    assert_eq!(sheet.get_view_col(), 0);
+    
+    assert!(scroll_to_cell(&mut sheet, "Z50"));
+    // Should center Z50 in the viewport
+    
+    // Test scrolling to invalid cells
+    assert!(!scroll_to_cell(&mut sheet, "ZZZZ9999")); // Invalid cell
+    assert!(!scroll_to_cell(&mut sheet, "")); // Empty string
+    assert!(!scroll_to_cell(&mut sheet, "123")); // Invalid format
+    
+    // Test case insensitivity
+    assert!(scroll_to_cell(&mut sheet, "a1"));
+    assert_eq!(sheet.get_view_row(), 0);
+    assert_eq!(sheet.get_view_col(), 0);
+}
