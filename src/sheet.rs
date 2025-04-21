@@ -207,6 +207,14 @@ impl Sheet {
         
         Some((row_num - 1, col)) // Convert to 0-based
     }
+
+    pub fn get_view_row(&self) -> usize {
+        self.view_row
+    }
+
+    pub fn get_view_col(&self) -> usize {
+        self.view_col
+    }
 }
 
 // Functions that match the C API for compatibility

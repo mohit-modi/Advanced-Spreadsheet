@@ -2,9 +2,9 @@ use std::env;
 use std::io::{self, BufRead, Write};
 use std::time::{Instant};
 
-use rust_lab::parser::{CommandType, init_parser, parse_command, MAX_INPUT_US, MAX_ROW, MAX_COL};
-use rust_lab::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
-use rust_lab::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
+use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, MAX_INPUT_US, MAX_ROW, MAX_COL};
+use spreadsheet_backend::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
 
 fn main() {
     // Process command line arguments
