@@ -274,6 +274,9 @@ impl Sheet {
     pub fn has_named_range(&self, name: &str) -> bool {
         self.named_ranges.contains_key(name)
     }
+    pub fn get_dimensions(&self) -> (usize, usize) {
+        (self.rows, self.cols)
+    }
 }
 
 // Functions that match the C API for compatibility

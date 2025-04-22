@@ -21,6 +21,7 @@ pub enum CommandType {
     Validate,        // validate cell type command
     NameRange,       // name range command
     Exit,            // quit command
+    Export,          // New command type for CSV export
 }
 
 // Parser state
@@ -362,6 +363,11 @@ impl Parser {
             return CommandType::ScrollTo;
         } else if input == "w" || input == "a" || input == "s" || input == "d" {
             return CommandType::Scroll;
+        }
+
+        // Handle export command
+        if input.starts_with("EXPORT") {
+            return CommandType::Export;
         }
         
         // Handle validation command

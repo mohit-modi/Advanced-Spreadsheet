@@ -1,10 +1,11 @@
 use std::env;
 use std::io::{self, BufRead, Write};
-use std::time::{Instant};
+use std::time::Instant;
 
 use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, add_named_range, MAX_INPUT_US, MAX_ROW, MAX_COL};
 use spreadsheet_backend::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
 use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, validate_cells, define_named_range};
+use spreadsheet_backend::utils::export_to_csv;
 
 fn main() {
     // Process command line arguments
@@ -130,6 +131,25 @@ fn main() {
                     output_enabled = true;
                 } else {
                     output_enabled = false;
+                }
+            },
+            CommandType::Export => {
+                // Extract filename or use default
+                let filename = if input.len() > 6 && input.starts_with("EXPORT ") {
+                    input[7..].trim()
+                } else {
+                    "spreadsheet.csv"
+                };
+                
+                // Export the sheet to CSV
+                match export_to_csv(&sheet, filename) {
+                    Ok(_) => {
+                        println!("Successfully exported to {}", filename);
+                    },
+                    Err(e) => {
+                        println!("Error exporting to CSV: {}", e);
+                        invalid = true;
+                    }
                 }
             },
             CommandType::Exit => {
