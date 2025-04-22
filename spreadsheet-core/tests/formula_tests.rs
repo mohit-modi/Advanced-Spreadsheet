@@ -221,7 +221,7 @@ fn test_stdev_range_directly() {
 
     let result = stdev_range(&mut sheet, 7, 5, 0, 1, 3, 1, false);
     assert!(result);
-    assert_eq!(sheet.get_cell(7, 5).unwrap().value, 5); // Std dev of [5,15,10,20] ≈ 6.45
+    assert_eq!(sheet.get_cell(7, 5).unwrap().value, 6); // Std dev of [5,15,10,20] ≈ 6.45
 
     // Test stdev with one invalid value in range
     let cell = sheet.get_cell_mut(0, 1).unwrap();
