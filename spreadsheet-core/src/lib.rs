@@ -1,6 +1,7 @@
 pub mod cell;
 pub mod cycle_check;
 pub mod formula;
+pub mod main_lib;
 pub mod parser;
 pub mod sheet;
 pub mod utils;

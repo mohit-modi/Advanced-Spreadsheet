@@ -100,7 +100,7 @@ impl Sheet {
         //         if c >= self.cols {
         //             break;
         //         }
-                
+
         //         let cell = &self.cells[r][c];
         //         if cell.has_formula {
         //             print!("{}{}: {:?}\n", (b'A' + c as u8) as char, r + 1, cell.formula);
@@ -237,7 +237,7 @@ impl Sheet {
     pub fn set_output(&mut self, enabled: bool) {
         self.output_enabled = enabled;
     }
-    
+
     /// Check if output is enabled
     pub fn is_output_enabled(&self) -> bool {
         self.output_enabled

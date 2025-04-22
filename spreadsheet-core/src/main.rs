@@ -2,47 +2,23 @@ use std::env;
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
 
-use spreadsheet_backend::formula::{evaluate_arithmetic, evaluate_assignment, evaluate_function};
-use spreadsheet_backend::parser::{
-    init_parser, parse_command, CommandType, MAX_COL, MAX_INPUT_US, MAX_ROW,
-};
-use spreadsheet_backend::sheet::{create_sheet, scroll_to_cell, scroll_viewport, view_sheet};
+use spreadsheet_backend::main_lib::{format_prompt, parse_arguments, process_command};
+use spreadsheet_backend::parser::{init_parser, parse_command, MAX_INPUT_US};
+use spreadsheet_backend::sheet::{create_sheet, view_sheet};
 
 fn main() {
     // Process command line arguments
     let args: Vec<String> = env::args().collect();
-    if args.len() != 3 {
-        println!("Usage: {} <rows> <cols>", args[0]);
-        return;
-    }
 
-    // Parse rows and cols from args
-    let rows = match args[1].parse::<usize>() {
-        Ok(r) => r,
-        Err(_) => {
-            println!("Error: Invalid input. Please enter valid integers.");
-            return;
-        }
-    };
-
-    let cols = match args[2].parse::<usize>() {
-        Ok(c) => c,
-        Err(_) => {
-            println!("Error: Invalid input. Please enter valid integers.");
+    let (rows, cols) = match parse_arguments(&args) {
+        Ok((r, c)) => (r, c),
+        Err(msg) => {
+            println!("{}", msg);
             return;
         }
     };
 
     let mut output_enabled = true;
-
-    // Validate dimensions
-    if rows == 0 || cols == 0 || rows > MAX_ROW || cols > MAX_COL {
-        println!(
-            "Invalid dimensions! Rows: 1-{}, Cols: 1-{}",
-            MAX_ROW, MAX_COL
-        );
-        return;
-    }
 
     // Create spreadsheet with direct cell ownership
     let mut sheet = match create_sheet(rows, cols) {
@@ -55,9 +31,9 @@ fn main() {
 
     // Initialize variables
     let mut time_taken = 0.0;
-    let mut invalid = false;
-    let mut invalid_range = false;
-    let mut cycle_detected = false;
+    let mut invalid;
+    let mut invalid_range;
+    let mut cycle_detected;
     let stdin = io::stdin();
     let mut stdout = io::stdout();
     let parser = init_parser(rows, cols);
@@ -90,43 +66,15 @@ fn main() {
         let start_time = Instant::now();
 
         // Process command
-        match command {
-            CommandType::Scroll => {
-                if let Some(c) = input.chars().next() {
-                    scroll_viewport(&mut sheet, c);
-                }
-            }
-            CommandType::ScrollTo => {
-                let cell_ref = input[10..].trim();
-                scroll_to_cell(&mut sheet, cell_ref);
-            }
-            CommandType::Assignment => {
-                if !evaluate_assignment(&mut sheet, &input, false) {
-                    cycle_detected = true;
-                }
-            }
-            CommandType::Arithmetic => {
-                if !evaluate_arithmetic(&mut sheet, &input, false) {
-                    cycle_detected = true;
-                }
-            }
-            CommandType::Function => {
-                if !evaluate_function(&mut sheet, &input, false) {
-                    cycle_detected = true;
-                }
-            }
-            CommandType::Control => {
-                output_enabled = input == "enable_output";
-            }
-            CommandType::Exit => {
-                return;
-            }
-            CommandType::Invalid => {
-                invalid = true;
-            }
-            CommandType::InvalidRange => {
-                invalid_range = true;
-            }
+        let (inv, inv_range, cycle, should_exit) =
+            process_command(command, &input, &mut sheet, &mut output_enabled);
+
+        invalid = inv;
+        invalid_range = inv_range;
+        cycle_detected = cycle;
+
+        if should_exit {
+            return;
         }
 
         // Display sheet and get end time
@@ -135,18 +83,11 @@ fn main() {
         time_taken = elapsed.as_secs() as f64 + elapsed.subsec_nanos() as f64 / 1_000_000_000.0;
 
         // Display appropriate prompt
-        if invalid {
-            print!("[{:.1}] (unrecognised cmd) > ", time_taken);
-            invalid = false;
-        } else if invalid_range {
-            print!("[{:.1}] (invalid range) > ", time_taken);
-            invalid_range = false;
-        } else if cycle_detected {
-            print!("[{:.1}] (cyclic dependency) > ", time_taken);
-            cycle_detected = false;
-        } else {
-            print!("[{:.1}] (ok) > ", time_taken);
-        }
+        print!(
+            "{}",
+            format_prompt(time_taken, invalid, invalid_range, cycle_detected)
+        );
+
         stdout.flush().unwrap();
     }
 }

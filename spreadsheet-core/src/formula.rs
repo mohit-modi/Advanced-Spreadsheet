@@ -839,9 +839,9 @@ pub fn avg_range(
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
-    
+
     let mut parent_cells = Vec::new();
-    
+
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
@@ -852,12 +852,12 @@ pub fn avg_range(
             }
         }
     }
-    
+
     // Second pass: calculate sum and check validity
     let mut sum = 0;
     let mut count = 0;
     let mut all_valid = true;
-    
+
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
@@ -874,14 +874,14 @@ pub fn avg_range(
             break;
         }
     }
-    
+
     // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
-    
+
     if let Some(target) = sheet.get_cell_mut(r, c) {
         if all_valid && count > 0 {
             target.value = sum / count;
@@ -890,11 +890,11 @@ pub fn avg_range(
             target.is_valid_value = false;
         }
     }
-    
+
     if !is_recalculate {
         update_cell_children(sheet, r, c);
     }
-    
+
     true
 }
 
@@ -913,9 +913,9 @@ pub fn stdev_range(
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
-    
+
     let mut parent_cells = Vec::new();
-    
+
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
@@ -926,11 +926,11 @@ pub fn stdev_range(
             }
         }
     }
-    
+
     // Second pass: collect valid values for calculation
     let mut values = Vec::new();
     let mut all_valid = true;
-    
+
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
@@ -946,27 +946,27 @@ pub fn stdev_range(
             break;
         }
     }
-    
+
     // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
-    
+
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        if all_valid && values.len() >= 1 {
+        if all_valid && !values.is_empty() {
             // Calculate mean
             let sum: i32 = values.iter().sum();
             let mean = sum / values.len() as i32;
-            
+
             // Calculate sum of squared differences
             let mut sum_sq_diff = 0;
             for val in &values {
                 let diff = val - mean;
                 sum_sq_diff += diff * diff;
             }
-            
+
             // Calculate standard deviation (integer approximation)
             let variance = sum_sq_diff / (values.len() as i32);
             target.value = (variance as f64).sqrt() as i32;
@@ -975,11 +975,11 @@ pub fn stdev_range(
             target.is_valid_value = false;
         }
     }
-    
+
     if !is_recalculate {
         update_cell_children(sheet, r, c);
     }
-    
+
     true
 }
 
