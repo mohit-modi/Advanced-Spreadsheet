@@ -969,7 +969,7 @@ pub fn stdev_range(
 
             // Calculate standard deviation (integer approximation)
             let variance: f64 = (sum_sq_diff as f64) / (values.len() as f64);
-            target.value = (variance as f64).sqrt().round() as i32;
+            target.value = variance.sqrt().round() as i32;
             target.is_valid_value = true;
         } else {
             target.is_valid_value = false;

@@ -538,3 +538,72 @@ fn test_complex_dependency_update() {
     assert_eq!(sheet.get_cell(1, 3).unwrap().value, 80); // D2 = 40+40 = 80
     assert_eq!(sheet.get_cell(0, 4).unwrap().value, 67); // E1 = (55+80)/2 = 67.5 ≈ 67
 }
+
+#[test]
+fn test_sleep_function() {
+    let mut sheet = Sheet::new(10, 10).unwrap();
+
+    // Test SLEEP with direct value (using 0 to not slow down tests)
+    let result = evaluate_function(&mut sheet, "A1=SLEEP(0)", false);
+    assert!(result);
+    assert!(sheet.get_cell(0, 0).unwrap().is_valid_value);
+    assert_eq!(sheet.get_cell(0, 0).unwrap().value, 0);
+
+    // Test SLEEP with reference to another cell
+    evaluate_assignment(&mut sheet, "B1=1", false);
+    let result = evaluate_function(&mut sheet, "C1=SLEEP(B1)", false);
+    assert!(result);
+    assert!(sheet.get_cell(0, 2).unwrap().is_valid_value);
+    assert_eq!(sheet.get_cell(0, 2).unwrap().value, 1);
+
+    // Test with negative value (should set value but not actually sleep)
+    let result = evaluate_function(&mut sheet, "D1=SLEEP(-5)", false);
+    assert!(result);
+    assert!(sheet.get_cell(0, 3).unwrap().is_valid_value);
+    assert_eq!(sheet.get_cell(0, 3).unwrap().value, -5);
+
+    // Test with invalid cell reference
+    if let Some(cell) = sheet.get_cell_mut(0, 1) {
+        cell.is_valid_value = false;
+    }
+    let result = evaluate_function(&mut sheet, "E1=SLEEP(B1)", false);
+    assert!(result);
+    assert!(!sheet.get_cell(0, 4).unwrap().is_valid_value);
+}
+
+#[test]
+fn test_sleep_with_dependencies() {
+    let mut sheet = Sheet::new(10, 10).unwrap();
+
+    // Create a dependency chain with SLEEP
+    // A1 → B1(=SLEEP(A1)) → C1(=B1+5)
+    evaluate_assignment(&mut sheet, "A1=0", false);
+    evaluate_function(&mut sheet, "B1=SLEEP(A1)", false);
+    evaluate_arithmetic(&mut sheet, "C1=B1+5", false);
+
+    // Verify initial values
+    assert_eq!(sheet.get_cell(0, 0).unwrap().value, 0); // A1 = 0
+    assert_eq!(sheet.get_cell(0, 1).unwrap().value, 0); // B1 = SLEEP(0) = 0
+    assert_eq!(sheet.get_cell(0, 2).unwrap().value, 5); // C1 = 0+5 = 5
+
+    // Update the root value
+    evaluate_assignment(&mut sheet, "A1=1", false);
+
+    // Verify dependency chain updates
+    assert_eq!(sheet.get_cell(0, 0).unwrap().value, 1); // A1 = 1
+    assert_eq!(sheet.get_cell(0, 1).unwrap().value, 1); // B1 = SLEEP(1) = 1
+    assert_eq!(sheet.get_cell(0, 2).unwrap().value, 6); // C1 = 1+5 = 6
+
+    // Test error propagation
+    if let Some(cell) = sheet.get_cell_mut(0, 0) {
+        cell.is_valid_value = false;
+    }
+
+    // Update all dependent cells
+    spreadsheet_backend::formula::update_cell_children(&mut sheet, 0, 0);
+
+    // Verify error propagation through the chain
+    assert!(!sheet.get_cell(0, 0).unwrap().is_valid_value); // A1 invalid
+    assert!(!sheet.get_cell(0, 1).unwrap().is_valid_value); // B1 invalid
+    assert!(!sheet.get_cell(0, 2).unwrap().is_valid_value); // C1 invalid
+}

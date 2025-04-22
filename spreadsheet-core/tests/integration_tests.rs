@@ -1,4 +1,4 @@
-use spreadsheet_backend::formula::{evaluate_arithmetic, evaluate_assignment, evaluate_function};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_function};
 use spreadsheet_backend::sheet::Sheet;
 
 #[test]
