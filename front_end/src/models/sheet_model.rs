@@ -1,0 +1,400 @@
+use leptos::*;
+use spreadsheet_backend::sheet::{Sheet, create_sheet, scroll_viewport, scroll_to_cell};
+use spreadsheet_backend::parser::{CommandType, init_parser, parse_command};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
+use spreadsheet_backend::cell::CellValue;
+use std::rc::Rc;
+use std::cell::RefCell;
+use leptos::logging::log;
+
+const MAX_VIEW_ROWS: usize = 10;
+const MAX_VIEW_COLS: usize = 10;
+
+// Helper function to get current time in milliseconds
+fn now_ms() -> f64 {
+    let window = web_sys::window().expect("should have a window");
+    let performance = window
+        .performance()
+        .expect("performance should be available");
+    performance.now()
+}
+
+#[derive(Clone)]
+pub struct SheetModel {
+    sheet: Rc<RefCell<Sheet>>,
+    selected_cell: RwSignal<Option<String>>,
+    status_message: RwSignal<String>,
+    view_row: RwSignal<usize>,
+    view_col: RwSignal<usize>,
+    rows: usize,
+    cols: usize,
+    parser: Rc<RefCell<spreadsheet_backend::parser::Parser>>,
+    last_execution_time: RwSignal<f64>,
+    sheet_version: RwSignal<u64>,
+}
+
+impl SheetModel {
+    pub fn new(rows: usize, cols: usize) -> Self {
+        let sheet = create_sheet(rows, cols).expect("Failed to create sheet");
+        let parser = init_parser(rows, cols);
+        
+        SheetModel {
+            sheet: Rc::new(RefCell::new(sheet)),
+            selected_cell: create_rw_signal(None),
+            status_message: create_rw_signal("Ready".to_string()),
+            view_row: create_rw_signal(0),
+            view_col: create_rw_signal(0),
+            rows,
+            cols,
+            parser: Rc::new(RefCell::new(parser)),
+            last_execution_time: create_rw_signal(0.0),
+            sheet_version: create_rw_signal(0),
+        }
+    }
+
+    fn mark_sheet_changed(&self) {
+        log!("Sheet changed - updating version");
+        self.sheet_version.update(|v| *v += 1);
+    }
+    
+    pub fn execute_command(&self, command: &str) {
+        log!("Executing command: {}", command);
+        
+        // Use web-based timing
+        let start_time = now_ms();
+        
+        let parser = self.parser.borrow();
+        let command_type = parse_command(&parser, command);
+        log!("Command type: {:?}", command_type);
+        
+        let mut status = "(ok)".to_string();
+        
+        // IMPORTANT: Create a limited scope for mutable borrowing
+        {
+            let mut sheet = self.sheet.borrow_mut();
+            
+            match command_type {
+                CommandType::Scroll => {
+                    log!("Processing scroll command");
+                    if let Some(c) = command.chars().next() {
+                        scroll_viewport(&mut sheet, c);
+                        // Note: we update view position AFTER releasing borrow
+                    }
+                },
+                CommandType::ScrollTo => {
+                    log!("Processing scroll_to command");
+                    let cell_ref = command[10..].trim();
+                    scroll_to_cell(&mut sheet, cell_ref);
+                    // Note: we update view position AFTER releasing borrow
+                },
+                CommandType::Assignment => {
+                    log!("Processing assignment command");
+                    if !evaluate_assignment(&mut *sheet, command, false) {
+                        status = "(cyclic dependency)".to_string();
+                    }
+                },
+                CommandType::Arithmetic => {
+                    log!("Processing arithmetic command");
+                    if !evaluate_arithmetic(&mut *sheet, command, false) {
+                        status = "(cyclic dependency)".to_string();
+                    }
+                },
+                CommandType::Function => {
+                    log!("Processing function command");
+                    if !evaluate_function(&mut *sheet, command, false) {
+                        status = "(cyclic dependency)".to_string();
+                    }
+                },
+                CommandType::Control => {
+                    log!("Processing control command");
+                    if command == "enable_output" {
+                        status = "(output enabled)".to_string();
+                    } else {
+                        status = "(output disabled)".to_string();
+                    }
+                },
+                CommandType::Exit => {
+                    log!("Processing exit command");
+                    status = "(exit requested)".to_string();
+                },
+                CommandType::Invalid => {
+                    log!("Invalid command");
+                    status = "(unrecognised cmd)".to_string();
+                },
+                CommandType::InvalidRange => {
+                    log!("Invalid range");
+                    status = "(invalid range)".to_string();
+                },
+            }
+            
+            // Now update our internal view position state
+            // while we still have the sheet borrowed
+            if matches!(command_type, CommandType::Scroll | CommandType::ScrollTo) {
+                self.view_row.set(sheet.get_view_row());
+                self.view_col.set(sheet.get_view_col());
+            }
+        } // Sheet borrow is released here
+        
+        // Calculate elapsed time
+        let elapsed_ms = now_ms() - start_time;
+        self.last_execution_time.set(elapsed_ms / 1000.0);
+        
+        // Update status message
+        let status_text = format!("[{:.1}ms] {}", elapsed_ms, status);
+        self.status_message.set(status_text);
+        
+        // Mark sheet changed to trigger UI updates
+        // Now safe because sheet borrow has been released
+        self.mark_sheet_changed();
+    }
+    
+    
+    pub fn scroll(&self, direction: char) {
+        log!("Scrolling: {}", direction);
+        
+        // IMPORTANT: Use a smaller scope for the mutable borrow
+        let (new_row, new_col) = {
+            let mut sheet = self.sheet.borrow_mut();
+            scroll_viewport(&mut sheet, direction);
+            
+            // Extract the values we need before dropping the mutable borrow
+            let row = sheet.get_view_row();
+            let col = sheet.get_view_col();
+            (row, col)
+        }; // mutable borrow ends here
+        
+        // Now update the signals outside the mutable borrow scope
+        self.view_row.set(new_row);
+        self.view_col.set(new_col);
+        
+        // Update status message
+        self.status_message.set(format!("Scrolled {}", match direction {
+            'w' => "up",
+            's' => "down",
+            'a' => "left",
+            'd' => "right",
+            _ => "unknown direction"
+        }));
+        
+        // Mark sheet changed outside the mutable borrow scope
+        self.mark_sheet_changed();
+    }
+    
+    pub fn select_cell(&self, cell_ref: &str) {
+        let current = self.selected_cell.get();
+        
+        if current.as_ref().map_or(false, |c| c == cell_ref) {
+            self.selected_cell.set(None);
+            self.status_message.set("Cell deselected".to_string());
+        } else {
+            self.selected_cell.set(Some(cell_ref.to_string()));
+            self.status_message.set(format!("Selected cell: {}", cell_ref));
+        }
+    }
+    
+    pub fn get_viewport_data(&self) -> Vec<Vec<CellData>> {
+        // Read version to establish reactivity dependency
+        let version = self.sheet_version.get();
+        log!("Getting viewport data (version: {})", version);
+        
+        // Create a local copy of the data to avoid borrowing issues
+        let view_data = {
+            let sheet = self.sheet.borrow(); // Immutable borrow
+            let view_row = self.view_row.get();
+            let view_col = self.view_col.get();
+            
+            let mut result = Vec::with_capacity(MAX_VIEW_ROWS);
+            
+            for r in view_row..(view_row + MAX_VIEW_ROWS) {
+                if r >= self.rows {
+                    break;
+                }
+                
+                let mut row_data = Vec::with_capacity(MAX_VIEW_COLS);
+                
+                for c in view_col..(view_col + MAX_VIEW_COLS) {
+                    if c >= self.cols {
+                        break;
+                    }
+                    
+                    if let Some(cell) = sheet.get_cell(r, c) {
+                        let cell_ref = format!("{}{}", Self::column_to_letter(c), r + 1);
+                        
+                        row_data.push(CellData {
+                            cell_ref,
+                            value: cell.value.clone(),
+                            is_valid: cell.is_valid_value,
+                        });
+                    }
+                }
+                
+                result.push(row_data);
+            }
+            
+            result
+        };
+        
+        view_data
+    }
+    
+    pub fn column_to_letter(col: usize) -> String {
+        if col < 26 {
+            return String::from((b'A' + col as u8) as char);
+        } else if col < 26 * 26 + 26 {
+            let first = (b'A' + (col / 26) as u8 - 1) as char;
+            let second = (b'A' + (col % 26) as u8) as char;
+            return format!("{}{}", first, second);
+        } else {
+            let first = (b'A' + ((col - 26 - (26 * 26)) / (26 * 26)) as u8) as char;
+            let second = (b'A' + ((col - 26) % (26 * 26) / 26) as u8) as char;
+            let third = (b'A' + (col % 26) as u8) as char;
+            return format!("{}{}{}", first, second, third);
+        }
+    }
+    
+    pub fn status_message(&self) -> ReadSignal<String> {
+        self.status_message.read_only()
+    }
+
+    pub fn selected_cell(&self) -> ReadSignal<Option<String>> {
+        self.selected_cell.read_only()
+    }
+
+    pub fn get_cell_formula(&self, cell_ref: &str) -> String {
+        // Safely get the cell's formula from the backend
+        let sheet = self.sheet.borrow();
+        
+        // Parse cell reference to get row and column indices
+        if let Some((row, col)) = self.parse_cell_reference(cell_ref) {
+            // Make sure row and col are non-negative before converting to usize
+            if row >= 0 && col >= 0 {
+                // Convert i32 to usize safely
+                let row_usize = row as usize;
+                let col_usize = col as usize;
+                
+                // Access the cell (now with direct reference)
+                if let Some(cell) = sheet.get_cell(row_usize, col_usize) {
+                    // Return the formula if it exists
+                    if cell.has_formula {
+                        return cell.formula.as_ref().unwrap_or(&"".to_string()).clone();
+                    } else {
+                        // Convert the CellValue to string based on its type
+                        return match &cell.value {
+                            spreadsheet_backend::cell::CellValue::Integer(i) => i.to_string(),
+                            spreadsheet_backend::cell::CellValue::Float(f) => f.to_string(),
+                        };
+                    }
+                }
+            }
+        }
+        
+        // Return empty string if cell ref is invalid
+        "".to_string()
+    }
+    
+    fn parse_cell_reference(&self, cell_ref: &str) -> Option<(i32, i32)> {
+        // Use the backend's parse_cell_ref function and convert to i32
+        if let Some((row, col)) = spreadsheet_backend::sheet::parse_cell_ref(cell_ref) {
+            return Some((row as i32, col as i32));
+        }
+        None
+    }
+
+    pub fn scroll_to_cell_gui(&self, cell_ref: &str) {
+        log!("GUI scrolling to cell: {}", cell_ref);
+        
+        // Parse the cell reference using the backend's function
+        if let Some((row, col)) = spreadsheet_backend::sheet::parse_cell_ref(cell_ref) {
+            log!("Target position: row={}, col={}", row, col);
+            
+            // Set view position directly in the model
+            self.view_row.set(row);
+            self.view_col.set(col);
+            
+            // Update status message
+            self.status_message.set(format!("Scrolled to {}", cell_ref));
+            
+            // Trigger UI update
+            self.mark_sheet_changed();
+        } else {
+            self.status_message.set(format!("Invalid cell reference: {}", cell_ref));
+        }
+    }
+
+    pub fn sheet_version(&self) -> ReadSignal<u64> {
+        self.sheet_version.read_only()
+    }
+
+    pub fn navigate_selected_cell(&self, direction: &str) {
+        // First, check if we have a selected cell
+        let current_cell = match self.selected_cell.get() {
+            Some(cell) => cell,
+            None => return,
+        };
+        
+        // Parse the current cell reference to get row and column
+        if let Some((row, col)) = self.parse_cell_reference(&current_cell) {
+            // Convert to usize for calculations (we know they're non-negative already)
+            let row = row as usize;
+            let col = col as usize;
+            
+            // Calculate the new cell position based on direction
+            let (new_row, new_col) = match direction {
+                "up" => {
+                    if row > 0 {
+                        (row - 1, col)
+                    } else {
+                        return // Already at top
+                    }
+                },
+                "down" => {
+                    if row < self.rows - 1 {
+                        (row + 1, col)
+                    } else {
+                        return // Already at bottom
+                    }
+                },
+                "left" => {
+                    if col > 0 {
+                        (row, col - 1)
+                    } else {
+                        return // Already at leftmost
+                    }
+                },
+                "right" => {
+                    if col < self.cols - 1 {
+                        (row, col + 1)
+                    } else {
+                        return // Already at rightmost
+                    }
+                },
+                _ => return,
+            };
+            
+            // Generate the new cell reference
+            let new_cell_ref = format!("{}{}", Self::column_to_letter(new_col), new_row + 1);
+            
+            // Log the navigation
+            log!("Navigating from {} to {}", current_cell, new_cell_ref);
+            
+            // Select the new cell
+            self.select_cell(&new_cell_ref);
+            
+            // If the new cell is outside the viewport, scroll to it
+            let view_row = self.view_row.get();
+            let view_col = self.view_col.get();
+            
+            if new_row < view_row || new_row >= view_row + MAX_VIEW_ROWS ||
+               new_col < view_col || new_col >= view_col + MAX_VIEW_COLS {
+                self.scroll_to_cell_gui(&new_cell_ref);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellData {
+    pub cell_ref: String,
+    pub value: spreadsheet_backend::cell::CellValue,
+    pub is_valid: bool,
+}

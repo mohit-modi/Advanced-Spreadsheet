@@ -1,0 +1,377 @@
+:root {
+  /* Light theme (default) */
+  --border-color: #e1e1e1;
+  --header-bg: #f3f3f3;
+  --selected-cell-color: #e8eaed;
+  --selected-cell-border: #1a73e8;
+  --hover-color: #f1f3f4;
+  --text-color: #202124;
+  --heading-color: #5f6368;
+  --bg-color: #ffffff;
+  --toolbar-bg: #f9f9f9;
+  --button-bg: white;
+  --button-text: #444;
+  --status-bg: #f8f9fa;
+  --corner-bg: #f3f3f3;
+  --formula-ref-bg: #f1f3f4;
+  --cell-bg: #ffffff;
+}
+
+[data-theme="dark"] {
+  /* Dark theme */
+  --border-color: #4a4a4a;
+  --header-bg: #2c2c2c;
+  --selected-cell-color: #3c4043;
+  --selected-cell-border: #4285f4;
+  --hover-color: #3c3c3c;
+  --text-color: #e8eaed;
+  --heading-color: #a8abb0;
+  --bg-color: #202124;
+  --toolbar-bg: #2d2d2d;
+  --button-bg: #3c3c3c;
+  --button-text: #e0e0e0;
+  --status-bg: #2d2d2d;
+  --corner-bg: #2c2c2c;
+  --formula-ref-bg: #3c3c3c;
+  --cell-bg: #202124;
+}
+
+body {
+  font-family: 'Roboto', Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  color: var(--text-color);
+  background-color: var(--bg-color);
+}
+
+h1, h2, h3 {
+  color: var(--heading-color);
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 100%;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 10px;
+  color: var(--heading-color);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+  gap: 5px;
+  padding: 8px;
+  background-color: var(--toolbar-bg);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.toolbar button {
+  border: 1px solid var(--border-color);
+  background-color: var(--button-bg);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--button-text);
+}
+
+.toolbar button:hover {
+  background-color: var(--hover-color);
+}
+
+.goto-container {
+  margin-left: 10px; /* Changed from auto to 10px */
+  display: flex;
+  align-items: center;
+}
+
+.goto-form {
+  display: flex;
+}
+
+.goto-input {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px 0 0 4px;
+  font-family: monospace;
+  width: 160px; /* Changed from 100px to 150px */
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+.goto-button {
+  background-color: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.goto-button:hover {
+  background-color: #1567d3;
+}
+
+.grid-container {
+  overflow: auto;
+  flex-grow: 1;
+  position: relative;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+.grid {
+  display: table;  /* Change from inline-block to table */
+  border-collapse: collapse;
+  width: auto;     /* Change from min-width: 100% to auto to only be as wide as needed */
+  border: 1px solid var(--border-color);
+}
+
+.header-row {
+  display: table-header-group;  /* Change from flex to table-header-group */
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--header-bg);
+}
+
+.corner-cell {
+  min-width: 40px;
+  width: 40px;
+  height: 25px;
+  background-color: var(--corner-bg);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  left: 0;
+  z-index: 15;
+}
+
+.header-cell {
+  display: table-cell;  /* Change from flex to table-cell */
+  min-width: 80px;
+  width: 80px;
+  height: 25px;
+  text-align: center;  /* Add this instead of flex alignment */
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--heading-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  box-sizing: border-box;
+  vertical-align: middle;  /* Add this */
+}
+
+.row {
+  display: table-row;  /* Change from flex to table-row */
+  height: 25px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.row-header {
+  display: table-cell;  /* Change from flex to table-cell */
+  min-width: 40px;
+  width: 40px;
+  height: 25px;
+  text-align: center;  /* Add this instead of flex alignment */
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--heading-color);
+  background-color: var(--header-bg);
+  border-right: 1px solid var(--border-color);
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  vertical-align: middle;  /* Add this */
+}
+
+.cell {
+  display: table-cell;  /* Add this */
+  min-width: 80px;
+  width: 80px;
+  height: 25px;
+  border-right: 1px solid var(--border-color);
+  padding: 0 4px;
+  vertical-align: middle;  /* Add this for vertical centering */
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+  box-sizing: border-box;
+  position: relative;
+  background-color: var(--cell-bg);
+  color: var(--text-color);
+}
+
+.cell:hover {
+  background-color: var(--hover-color);
+}
+
+.cell.selected {
+  background-color: var(--selected-cell-color);
+  /* Use outline instead of border to avoid affecting dimensions */
+  outline: 2px solid var(--selected-cell-border);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.button:hover {
+  background-color: #0056b3;
+}
+
+.status-bar {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--toolbar-bg);
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--heading-color);
+}
+
+.status-bar p {
+  margin: 0;
+}
+
+/* Command Box Styles */
+.command-box {
+  margin-bottom: 15px;
+  width: 100%;
+  display: flex;
+  border-radius: 4px;
+  transition: all 0.2s ease-in-out;
+}
+
+.command-box input {
+  flex-grow: 1;
+  padding: 8px 12px;
+  font-family: monospace;
+  font-size: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px 0 0 4px;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+.command-box button {
+  padding: 8px 16px;
+  background-color: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.command-box button:hover {
+  background-color: #1567d3;
+}
+
+/* Cell Edit Mode Styles */
+.command-box.cell-edit-mode {
+  border: 2px solid #4d90fe;
+  background-color: var(--selected-cell-color);
+  border-radius: 4px;
+}
+
+.command-box.cell-edit-mode input {
+  border-color: #4d90fe;
+  background-color: var(--bg-color);
+  border-right: none;
+  box-shadow: inset 0 0 2px rgba(77, 144, 254, 0.3);
+}
+
+.command-box.cell-edit-mode input::placeholder {
+  color: #4d90fe;
+  opacity: 0.8;
+}
+
+.command-box.cell-edit-mode button {
+  background-color: #4d90fe;
+}
+
+.command-box.cell-edit-mode button:hover {
+  background-color: #3d7fe8;
+}
+
+.status-box {
+  padding: 8px 12px;
+  margin-bottom: 15px;
+  background-color: var(--status-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 14px;
+  height: 20px;
+  color: var(--text-color);
+}
+
+/* Add these styles for the formula bar */
+.formula-bar {
+  display: flex;
+  margin-bottom: 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  height: 36px;
+}
+
+.cell-reference {
+  background-color: var(--formula-ref-bg);
+  padding: 8px 12px;
+  min-width: 60px;
+  font-family: monospace;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--border-color);
+}
+
+.formula-display {
+  flex-grow: 1;
+  padding: 8px 12px;
+  font-family: monospace;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  white-space: nowrap;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+/* Add this new CSS for the theme toggle button */
+.theme-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 25px;
+  height: 25px;
+  border-radius: 20%;
+  border: 1px solid var(--border-color);
+  background-color: transparent;
+  color: var(--text-color);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.theme-toggle:hover {
+  background-color: var(--hover-color);
+}
