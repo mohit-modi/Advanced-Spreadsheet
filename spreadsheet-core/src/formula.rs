@@ -958,7 +958,7 @@ pub fn stdev_range(
         if all_valid && !values.is_empty() {
             // Calculate mean
             let sum: i32 = values.iter().sum();
-            let mean = sum / values.len() as i32;
+            let mean: i32 = sum / values.len() as i32;
 
             // Calculate sum of squared differences
             let mut sum_sq_diff = 0;
@@ -968,8 +968,8 @@ pub fn stdev_range(
             }
 
             // Calculate standard deviation (integer approximation)
-            let variance = sum_sq_diff / (values.len() as i32);
-            target.value = (variance as f64).sqrt() as i32;
+            let variance: f64 = (sum_sq_diff as f64) / (values.len() as f64);
+            target.value = (variance as f64).sqrt().round() as i32;
             target.is_valid_value = true;
         } else {
             target.is_valid_value = false;
