@@ -91,6 +91,22 @@ impl Sheet {
             }
             println!();
         }
+
+        // for r in self.view_row..(self.view_row + MAX_VIEW_ROWS) {
+        //     if r >= self.rows {
+        //         break;
+        //     }
+        //     for c in self.view_col..(self.view_col + MAX_VIEW_COLS) {
+        //         if c >= self.cols {
+        //             break;
+        //         }
+                
+        //         let cell = &self.cells[r][c];
+        //         if cell.has_formula {
+        //             print!("{}{}: {:?}\n", (b'A' + c as u8) as char, r + 1, cell.formula);
+        //         }
+        //     }
+        // }
     }
 
     /// Scroll the viewport in the specified direction

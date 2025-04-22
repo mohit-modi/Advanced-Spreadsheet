@@ -347,11 +347,11 @@ impl Parser {
             let expr = &input[equals_pos + 1..].trim();
 
             // Case: Function calls
-            if expr.contains("MIN(")
-                || expr.contains("MAX(")
-                || expr.contains("AVG(")
-                || expr.contains("SUM(")
-                || expr.contains("STDEV(")
+            if expr.starts_with("MIN(")
+                || expr.starts_with("MAX(")
+                || expr.starts_with("AVG(")
+                || expr.starts_with("SUM(")
+                || expr.starts_with("STDEV(")
             {
                 // Extract range
                 let open_paren_pos = expr.find('(');
