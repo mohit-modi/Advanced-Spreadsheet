@@ -27,7 +27,7 @@ web-sys = { version = "0.3", features = [
 
 # Create a path to your backend code
 [dependencies.spreadsheet_backend]
-path = "/home/upadhyay/Rust_lab/back_end"
+path = "../back_end"
 
 [profile.dev]
 opt-level = 0

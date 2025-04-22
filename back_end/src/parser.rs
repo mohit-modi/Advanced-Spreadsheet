@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 // Constants
 pub const MAX_INPUT_US: usize = 256;
 pub const MAX_CELL_NAME: usize = 10;
@@ -16,6 +18,8 @@ pub enum CommandType {
     Arithmetic,      // Any arithmetic operation (+,-,*,/)
     Function,        // Any function (MIN,MAX,AVG,SUM,STDEV,SLEEP)
     Control,         // enable/disable output
+    Validate,        // validate cell type command
+    NameRange,       // name range command
     Exit,            // quit command
 }
 
@@ -24,6 +28,7 @@ pub struct Parser {
     max_rows: usize,
     max_cols: usize,
     pub output_enabled: bool,
+    named_ranges: HashMap<String, bool>, // Just track existence, details stored in Sheet
 }
 
 impl Parser {
@@ -35,6 +40,7 @@ impl Parser {
             max_rows: rows,
             max_cols: cols,
             output_enabled: true,
+            named_ranges: HashMap::new(),
         }
     }
     
@@ -45,6 +51,25 @@ impl Parser {
             index = index * 26 + (c.to_ascii_uppercase() as usize - 'A' as usize + 1);
         }
         index  // 1-based index as per C code
+    }
+    
+    // Helper method to convert column index to reference
+    pub fn index_to_column_ref(&self, index: usize) -> String {
+        let mut result = String::new();
+        let mut idx = index;
+        
+        loop {
+            let remainder = idx % 26;
+            result.push((b'A' + remainder as u8) as char);
+            idx = idx / 26;
+            if idx == 0 {
+                break;
+            }
+            idx -= 1; // Adjust for 0-based indexing
+        }
+        
+        // Reverse the string since we built it backwards
+        result.chars().rev().collect()
     }
     
     // Check if a string represents a valid signed constant (integer or float)
@@ -146,7 +171,16 @@ impl Parser {
     pub fn is_valid_range(&self, range: &str) -> bool {
         let range = range.trim();
         
-        // Find the colon separator
+        // First check if it could be a named range
+        if !range.contains(':') && 
+           !range.is_empty() && 
+           range.chars().all(|c| c.is_alphanumeric() || c == '_') &&
+           !range.chars().next().unwrap().is_ascii_digit() {
+            // Check if this is a registered named range
+            return self.has_named_range(range);
+        }
+        
+        // Standard range validation for A1:B2 format
         let parts: Vec<&str> = range.split(':').collect();
         if parts.len() != 2 {
             return false;
@@ -319,8 +353,18 @@ impl Parser {
         false
     }
     
+    // Add a method to register a named range
+    pub fn add_named_range(&mut self, name: &str) {
+        self.named_ranges.insert(name.to_string(), true);
+    }
+
+    // Add a method to check if a named range exists
+    pub fn has_named_range(&self, name: &str) -> bool {
+        self.named_ranges.contains_key(name)
+    }
+
     // Parse the input command
-    pub fn parse_command(&self, input: &str) -> CommandType {
+    pub fn parse_command(&mut self, input: &str) -> CommandType {
         let input = input.trim();
         if input.is_empty() {
             return CommandType::Invalid;
@@ -335,6 +379,91 @@ impl Parser {
             return CommandType::ScrollTo;
         } else if input == "w" || input == "a" || input == "s" || input == "d" {
             return CommandType::Scroll;
+        }
+        
+        // Handle validation command
+        if input.starts_with("VALIDATE ") {
+            let args = input[9..].trim();
+            let parts: Vec<&str> = args.split_whitespace().collect();
+            
+            // Ensure we have exactly 2 parts (target and validation type)
+            if parts.len() == 2 {
+                let target = parts[0].trim();
+                let validation_type = parts[1].trim();
+                
+                // Check if target is a cell range (contains ':')
+                if target.contains(':') && self.is_valid_range(target) {
+                    // Range validation - check validation type
+                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                        return CommandType::Validate;
+                    }
+                    
+                    // Check for range validation (0..100)
+                    if validation_type.contains("..") {
+                        let range_parts: Vec<&str> = validation_type.split("..").collect();
+                        if range_parts.len() == 2 && 
+                           range_parts[0].parse::<f64>().is_ok() && 
+                           range_parts[1].parse::<f64>().is_ok() {
+                            return CommandType::Validate;
+                        }
+                    }
+                }
+                // Check if target is a single cell
+                else if self.is_valid_cell(target) {
+                    // Type validation (int or float)
+                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                        return CommandType::Validate;
+                    }
+                    
+                    // Range validation (0..100)
+                    if validation_type.contains("..") {
+                        let range_parts: Vec<&str> = validation_type.split("..").collect();
+                        if range_parts.len() == 2 && 
+                           range_parts[0].parse::<f64>().is_ok() && 
+                           range_parts[1].parse::<f64>().is_ok() {
+                            return CommandType::Validate;
+                        }
+                    }
+                }
+                // Check if target is a named range
+                else if self.has_named_range(target) {
+                    // Type validation (int or float)
+                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                        return CommandType::Validate;
+                    }
+                    
+                    // Range validation (0..100)
+                    if validation_type.contains("..") {
+                        let range_parts: Vec<&str> = validation_type.split("..").collect();
+                        if range_parts.len() == 2 && 
+                           range_parts[0].parse::<f64>().is_ok() && 
+                           range_parts[1].parse::<f64>().is_ok() {
+                            return CommandType::Validate;
+                        }
+                    }
+                }
+            }
+            
+            return CommandType::Invalid;
+        }
+        
+        // Handle named range command
+        if input.starts_with("NAME ") {
+            let args = input[5..].trim();
+            let parts: Vec<&str> = args.split_whitespace().collect();
+            if parts.len() == 2 && self.is_valid_range(parts[0]) {
+                // Check if name is valid (alphanumeric, not a cell reference)
+                let name = parts[1];
+                if !name.is_empty() && 
+                   name.chars().all(|c| c.is_alphanumeric() || c == '_') &&
+                   !name.chars().next().unwrap().is_ascii_digit() &&
+                   !self.is_valid_cell(name) {
+                    // Register the named range in our HashMap
+                    self.add_named_range(name);
+                    return CommandType::NameRange;
+                }
+            }
+            return CommandType::Invalid;
         }
         
         // Formula commands
@@ -367,7 +496,7 @@ impl Parser {
                         
                         // Ensure no colon (which would indicate a range)
                         if arg.contains(':') {
-                            return CommandType::InvalidRange;
+                            return CommandType::Invalid;
                         }
                     } else {
                         // Functions like MIN, MAX, AVG, SUM, STDEV require a valid range
@@ -452,6 +581,14 @@ pub fn is_valid_function(parser: &Parser, expr: &str) -> bool {
     parser.is_valid_function(expr)
 }
 
-pub fn parse_command(parser: &Parser, input: &str) -> CommandType {
+pub fn parse_command(parser: &mut Parser, input: &str) -> CommandType {
     parser.parse_command(input)
+}
+
+pub fn add_named_range(parser: &mut Parser, name: &str) {
+    parser.add_named_range(name);
+}
+
+pub fn has_named_range(parser: &Parser, name: &str) -> bool {
+    parser.has_named_range(name)
 }

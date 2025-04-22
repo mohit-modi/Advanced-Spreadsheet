@@ -1,7 +1,7 @@
 use leptos::*;
 use spreadsheet_backend::sheet::{Sheet, create_sheet, scroll_viewport, scroll_to_cell};
-use spreadsheet_backend::parser::{CommandType, init_parser, parse_command};
-use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
+use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, add_named_range};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, define_named_range, validate_cells};
 use spreadsheet_backend::cell::CellValue;
 use std::rc::Rc;
 use std::cell::RefCell;
@@ -63,8 +63,8 @@ impl SheetModel {
         // Use web-based timing
         let start_time = now_ms();
         
-        let parser = self.parser.borrow();
-        let command_type = parse_command(&parser, command);
+        let mut parser = self.parser.borrow_mut();
+        let command_type = parse_command(&mut *parser, command);
         log!("Command type: {:?}", command_type);
         
         let mut status = "(ok)".to_string();
@@ -124,6 +124,27 @@ impl SheetModel {
                 CommandType::InvalidRange => {
                     log!("Invalid range");
                     status = "(invalid range)".to_string();
+                },
+                CommandType::Validate => {
+                    log!("Processing validation command");
+                    if !validate_cells(&mut sheet, command) {
+                        status = "(invalid validation)".to_string();
+                    } else {
+                        status = "(validation applied)".to_string();
+                    }
+                },
+                CommandType::NameRange => {
+                    log!("Processing named range command");
+                    if !define_named_range(&mut sheet, command) {
+                        status = "(invalid named range)".to_string();
+                    } else {
+                        // Extract the name from the command
+                        let name = command.split_whitespace().nth(2).unwrap_or("");
+                        // Register in parser (need a separate borrow scope)
+                        add_named_range(&mut *parser, name);
+                        
+                        status = format!("(named range '{}' defined)", name);
+                    }
                 },
             }
             
@@ -224,6 +245,9 @@ impl SheetModel {
                             cell_ref,
                             value: cell.value.clone(),
                             is_valid: cell.is_valid_value,
+                            is_validation_error: cell.is_invalid_due_to_validation,
+                            has_formula: cell.has_formula,
+                            validation_rule: cell.validation_rule.clone(),
                         });
                     }
                 }
@@ -397,4 +421,7 @@ pub struct CellData {
     pub cell_ref: String,
     pub value: spreadsheet_backend::cell::CellValue,
     pub is_valid: bool,
+    pub is_validation_error: bool,
+    pub has_formula: bool,
+    pub validation_rule: spreadsheet_backend::cell::ValidationRule,
 }

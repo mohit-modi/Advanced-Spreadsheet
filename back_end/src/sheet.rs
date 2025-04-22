@@ -1,8 +1,17 @@
 use crate::cell::{Cell, CellValue};
+use std::collections::HashMap;
 
 const MAX_VIEW_ROWS: usize = 10;
 const MAX_VIEW_COLS: usize = 10;
 const MAX_CELL_REF_LEN: usize = 6; // Supports up to ZZZ999
+
+#[derive(Clone)]
+pub struct NamedRange {
+    pub r1: usize,
+    pub c1: usize,
+    pub r2: usize,
+    pub c2: usize,
+}
 
 #[derive(Clone)]
 pub struct Sheet {
@@ -12,6 +21,7 @@ pub struct Sheet {
     view_row: usize,
     view_col: usize,
     output_enabled: bool,
+    named_ranges: HashMap<String, NamedRange>,
 }
 
 impl Sheet {
@@ -38,6 +48,7 @@ impl Sheet {
             view_row: 0,
             view_col: 0,
             output_enabled: true,
+            named_ranges: HashMap::new(),
         })
     }
 
@@ -83,7 +94,7 @@ impl Sheet {
                 }
                 
                 let cell = &self.cells[r][c];
-                if !cell.is_valid_value {
+                if !cell.is_valid_value || cell.is_invalid_due_to_validation {
                     print!("ERR       ");
                 } else {
                     // Display value according to type
@@ -113,6 +124,13 @@ impl Sheet {
         //         }
         //     }
         // }
+
+        // print named ranges
+        // println!("Named Ranges:");
+        // for (name, range) in &self.named_ranges {
+        //     println!("{}: {}{}:{}{}", name, (b'A' + range.c1 as u8) as char, range.r1 + 1, (b'A' + range.c2 as u8) as char, range.r2 + 1);
+        // }
+        // println!();
 
     }
 
@@ -237,6 +255,24 @@ impl Sheet {
 
     pub fn get_view_col(&self) -> usize {
         self.view_col
+    }
+
+    // Named range methods
+    pub fn add_named_range(&mut self, name: &str, r1: usize, c1: usize, r2: usize, c2: usize) -> bool {
+        if r1 >= self.rows || r2 >= self.rows || c1 >= self.cols || c2 >= self.cols {
+            return false;
+        }
+        
+        self.named_ranges.insert(name.to_string(), NamedRange { r1, c1, r2, c2 });
+        true
+    }
+    
+    pub fn get_named_range(&self, name: &str) -> Option<&NamedRange> {
+        self.named_ranges.get(name)
+    }
+    
+    pub fn has_named_range(&self, name: &str) -> bool {
+        self.named_ranges.contains_key(name)
     }
 }
 

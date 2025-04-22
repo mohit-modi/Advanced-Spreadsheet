@@ -489,3 +489,7 @@ h1 {
   top: 0px;
   right: 0px;
 }
+
+.validation-error {
+  background-color: #d11717;
+}

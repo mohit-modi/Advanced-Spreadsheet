@@ -65,6 +65,9 @@ pub fn Grid(sheet_model: SheetModel) -> impl IntoView {
                                             cell_ref={cell.cell_ref.clone()}
                                             value={cell.value.clone()}  // Add .clone() here
                                             is_valid={cell.is_valid}
+                                            is_validation_error={cell.is_validation_error}
+                                            has_formula={cell.has_formula}
+                                            validation_rule={cell.validation_rule.clone()}
                                             sheet_model={cell_model}
                                         />
                                     }
@@ -73,7 +76,6 @@ pub fn Grid(sheet_model: SheetModel) -> impl IntoView {
                         }
                     }).collect::<Vec<_>>()
                 }}
-            </div>
-        </div>
-    }
+            </div>        
+    </div>    }
 }

@@ -1,18 +1,21 @@
 use leptos::*;
 use crate::models::SheetModel;
-use spreadsheet_backend::cell::CellValue; // Add this import
+use spreadsheet_backend::cell::{CellValue, ValidationRule};
 use leptos::logging::log;
 
 #[component]
 pub fn Cell(
     #[prop(into)] cell_ref: String,
-    #[prop(into)] value: CellValue, // Changed from i32 to CellValue
+    #[prop(into)] value: CellValue,
     #[prop(into)] is_valid: bool,
+    #[prop(into)] is_validation_error: bool,
+    #[prop(into)] has_formula: bool,
+    #[prop(into)] validation_rule: ValidationRule,
     sheet_model: SheetModel
 ) -> impl IntoView {
     // Format the value based on its type
     let display = move || {
-        if !is_valid {
+        if !is_valid || is_validation_error {
             return "ERR".to_string();
         }
         
@@ -45,7 +48,23 @@ pub fn Cell(
         <div 
             class="cell"
             class:selected={move || selected_cell.get()}
+            class:has-formula={has_formula}
+            class:validation-error={is_validation_error}
             on:click=on_click
+            title={move || {
+                if is_validation_error {
+                    match validation_rule {
+                        ValidationRule::None => "Validation error".to_string(),
+                        ValidationRule::Integer => "Must be an integer".to_string(),
+                        ValidationRule::Float => "Must be a float".to_string(),
+                        ValidationRule::Range(min, max) => format!("Value must be between {} and {}", min, max),
+                    }
+                } else if has_formula {
+                    "Has formula".to_string()
+                } else {
+                    "".to_string()
+                }
+            }}
         >
             {display}
         </div>

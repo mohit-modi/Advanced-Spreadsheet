@@ -19,6 +19,7 @@ pub struct Cell {
     pub row: i32,
     pub col: i32,
     pub is_valid_value: bool,
+    pub is_invalid_due_to_validation: bool,
     pub formula: Option<String>,
     pub has_formula: bool,
     pub formula_type: i32,
@@ -35,6 +36,7 @@ impl Cell {
             row,
             col,
             is_valid_value: true,
+            is_invalid_due_to_validation: false,
             formula: None,
             has_formula: false,
             formula_type: -1,
@@ -76,6 +78,22 @@ impl Cell {
     /// Check if the cell value is an integer
     pub fn is_integer(&self) -> bool {
         matches!(self.value, CellValue::Integer(_))
+    }
+
+    /// Check if value passes validation rules
+    pub fn validate_value(&self, value: &CellValue) -> bool {
+        match &self.validation_rule {
+            ValidationRule::None => true,
+            ValidationRule::Integer => matches!(value, CellValue::Integer(_)),
+            ValidationRule::Float => matches!(value, CellValue::Float(_)),
+            ValidationRule::Range(min, max) => {
+                let val = match value {
+                    CellValue::Integer(i) => *i as f64,
+                    CellValue::Float(f) => *f,
+                };
+                val >= *min && val <= *max
+            }
+        }
     }
 }
 

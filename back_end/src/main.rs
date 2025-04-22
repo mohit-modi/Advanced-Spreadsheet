@@ -2,9 +2,9 @@ use std::env;
 use std::io::{self, BufRead, Write};
 use std::time::{Instant};
 
-use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, MAX_INPUT_US, MAX_ROW, MAX_COL};
+use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, add_named_range, MAX_INPUT_US, MAX_ROW, MAX_COL};
 use spreadsheet_backend::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
-use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, validate_cells, define_named_range};
 
 fn main() {
     // Process command line arguments
@@ -55,7 +55,7 @@ fn main() {
     let mut cycle_detected = false;
     let stdin = io::stdin();
     let mut stdout = io::stdout();
-    let parser = init_parser(rows, cols);
+    let mut parser = init_parser(rows, cols);
     
     // Initialize parser and show initial sheet
     view_sheet(&sheet, output_enabled);
@@ -80,8 +80,8 @@ fn main() {
             }
         }
         
-        // Parse command and get start time
-        let command = parse_command(&parser, &input);
+        // Parse command
+        let command = parse_command(&mut parser, &input);
         let start_time = Instant::now();
         
         // Process command
@@ -108,6 +108,21 @@ fn main() {
             CommandType::Function => {
                 if !evaluate_function(&mut sheet, &input, false) {
                     cycle_detected = true;
+                }
+            },
+            CommandType::Validate => {
+                if !validate_cells(&mut sheet, &input) {
+                    invalid = true;
+                }
+            },
+            CommandType::NameRange => {
+                if !define_named_range(&mut sheet, &input) {
+                    invalid = true;
+                } else {
+                    // Extract the name from the command
+                    let name = input.split_whitespace().nth(2).unwrap_or("");
+                    // Register in parser
+                    add_named_range(&mut parser, name);
                 }
             },
             CommandType::Control => {

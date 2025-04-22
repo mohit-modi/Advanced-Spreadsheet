@@ -5,7 +5,7 @@ use std::cmp::{min, max};
 use crate::sheet::Sheet;
 use crate::utils::{create_stack, push, pop, is_stack_empty};
 use crate::cycle_check::{extract_parents, is_valid_formula, bfs_restore, extract_range};
-use crate::cell::{make_child, delete_child, CellValue};
+use crate::cell::{make_child, delete_child, CellValue, ValidationRule};
 
 // DFS topological sort to find evaluation order
 pub fn dfs_toposort(sheet: &mut Sheet, stack: &mut crate::utils::Stack, row: usize, col: usize) {
@@ -141,11 +141,13 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
         
         let source_value;
         let source_valid;
+        let source_invalid;
         
         // Get source cell information
         if let Some(source_cell) = sheet.get_cell(source_row, source_col) {
             source_value = source_cell.value.clone();
             source_valid = source_cell.is_valid_value;
+            source_invalid = source_cell.is_invalid_due_to_validation;
         } else {
             return false;
         }
@@ -162,10 +164,18 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
             }
         }
         
+        // Check validation before setting value
+        let validate_ok = if let Some(target) = sheet.get_cell(row, col) {
+            target.validate_value(&source_value)
+        } else {
+            false
+        };
+        
         // Copy value
         if let Some(target) = sheet.get_cell_mut(row, col) {
             target.value = source_value;
             target.is_valid_value = source_valid;
+            target.is_invalid_due_to_validation = source_invalid || !validate_ok;
         }
         
         if !is_recalculate {
@@ -177,6 +187,15 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
         if expr.contains('.') {
             // Parse as float
             if let Ok(value) = expr.parse::<f64>() {
+                let new_value = CellValue::Float(value);
+                
+                // Check validation
+                let validate_ok = if let Some(target) = sheet.get_cell(row, col) {
+                    target.validate_value(&new_value)
+                } else {
+                    false
+                };
+                
                 if !is_recalculate {
                     if let Some(target) = sheet.get_cell_mut(row, col) {
                         target.has_formula = false;
@@ -184,8 +203,9 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
                 }
                 
                 if let Some(target) = sheet.get_cell_mut(row, col) {
-                    target.value = CellValue::Float(value);
+                    target.value = new_value;
                     target.is_valid_value = true;
+                    target.is_invalid_due_to_validation = !validate_ok;
                 }
                 
                 if !is_recalculate {
@@ -195,6 +215,15 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
         } else {
             // Parse as integer
             if let Ok(value) = expr.parse::<i32>() {
+                let new_value = CellValue::Integer(value);
+                
+                // Check validation
+                let validate_ok = if let Some(target) = sheet.get_cell(row, col) {
+                    target.validate_value(&new_value)
+                } else {
+                    false
+                };
+                
                 if !is_recalculate {
                     if let Some(target) = sheet.get_cell_mut(row, col) {
                         target.has_formula = false;
@@ -202,8 +231,9 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
                 }
                 
                 if let Some(target) = sheet.get_cell_mut(row, col) {
-                    target.value = CellValue::Integer(value);
+                    target.value = new_value;
                     target.is_valid_value = true;
+                    target.is_invalid_due_to_validation = !validate_ok;
                 }
                 
                 if !is_recalculate {
@@ -316,6 +346,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
     // Calculate first value
     let mut first_value = 0.0;
     let mut first_valid = true;
+    let mut first_invalid = false;
     let mut first_is_float = false;
     let mut first_check_cell = false;
     
@@ -342,6 +373,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
             } else {
                 first_valid = false;
             }
+            first_invalid = cell.is_invalid_due_to_validation;
         }
     } else {
         // Check if first term is a float
@@ -356,6 +388,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
     // Calculate second value
     let mut second_value = 0.0;
     let mut second_valid = true;
+    let mut second_invalid = false;
     let mut second_is_float = false;
     let mut second_check_cell = false;
     
@@ -382,6 +415,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
             } else {
                 second_valid = false;
             }
+            second_invalid = cell.is_invalid_due_to_validation;
         }
     } else {
         // Check if second term is a float
@@ -412,6 +446,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
     // Determine if result should be float or int
     let result_is_float = first_is_float || second_is_float || is_division;
 
+
     // Perform calculation if both operands are valid
     if first_valid && second_valid {
         let result = match op {
@@ -436,14 +471,22 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
         };
 
         // Store the result according to its determined type
-        if let Some(target) = sheet.get_cell_mut(row, col) {
-            target.is_valid_value = true;
-            
-            if result_is_float {
-                target.value = CellValue::Float(result);
+        if let Some(target) = sheet.get_cell(row, col) {
+            // Create new value
+            let new_value = if result_is_float {
+                CellValue::Float(result)
             } else {
-                // Only use integer if both operands were integers and not division
-                target.value = CellValue::Integer(result as i32);
+                CellValue::Integer(result as i32)
+            };
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target) = sheet.get_cell_mut(row, col) {
+                target.value = new_value;
+                target.is_valid_value = true;
+                target.is_invalid_due_to_validation = !validate_ok || first_invalid || second_invalid;
             }
         }
         
@@ -453,6 +496,7 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
     } else {
         // Set invalid flag
         if let Some(target) = sheet.get_cell_mut(row, col) {
+            target.is_invalid_due_to_validation = first_invalid || second_invalid;
             target.is_valid_value = false;
         }
         
@@ -489,13 +533,7 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
         
         cleanup_old_formula(sheet, row, col);
     }
-    
-    // Parse the function type
-    let mut r1: i32 = 0;
-    let mut c1: i32 = 0;
-    let mut r2: i32 = 0;
-    let mut c2: i32 = 0;
-    
+
     // Store formula if not recalculating
     if !is_recalculate {
         if let Some(target) = sheet.get_cell_mut(row, col) {
@@ -504,6 +542,45 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
             target.formula_type = 2;
         }
     }
+    
+    // Look for named ranges in function arguments
+    if let Some(open_paren) = expr.find('(') {
+        if let Some(close_paren) = expr.rfind(')') {
+            let func_name = &expr[..open_paren];
+            let arg = &expr[open_paren+1..close_paren].trim();
+            
+            // Check if the argument is a named range
+            if !arg.contains(':') && sheet.has_named_range(arg) {
+                if let Some(range) = sheet.get_named_range(arg) {
+                    // Convert from indices to cell references for extracting
+                    let r1 = range.r1 as i32;
+                    let c1 = range.c1 as i32;
+                    let r2 = range.r2 as i32;
+                    let c2 = range.c2 as i32;
+                    
+                    // Process according to function type
+                    if func_name == "MIN" {
+                        return min_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    } else if func_name == "MAX" {
+                        return max_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    } else if func_name == "SUM" {
+                        return sum_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    } else if func_name == "AVG" {
+                        return avg_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    } else if func_name == "STDEV" {
+                        return stdev_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    }
+                }
+            }
+        }
+    }
+    
+    // Parse the function type
+    let mut r1: i32 = 0;
+    let mut c1: i32 = 0;
+    let mut r2: i32 = 0;
+    let mut c2: i32 = 0;
+    
     
     // Process each function type
     if expr.starts_with("MIN(") {
@@ -572,12 +649,21 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
         sleep(Duration::from_millis(sleep_time * 1000)); // Convert to milliseconds
         
         // Set target cell to the same value as the referenced cell
-        if let Some(target) = sheet.get_cell_mut(row, col) {
-            target.is_valid_value = true;
+        if let Some(target) = sheet.get_cell(row, col) {
             if let Some(val) = cell_value {
-                target.value = val;
+                // Check validation
+                let validate_ok = target.validate_value(&val);
+                
+                // Apply value and validation status
+                if let Some(target_mut) = sheet.get_cell_mut(row, col) {
+                    target_mut.value = val;
+                    target_mut.is_valid_value = true;
+                    target_mut.is_invalid_due_to_validation = !validate_ok;
+                }
             } else {
-                target.value = CellValue::Integer(0);
+                if let Some(target_mut) = sheet.get_cell_mut(row, col) { 
+                    target_mut.is_valid_value = false;
+                }
             }
         }
         
@@ -613,6 +699,7 @@ pub fn min_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     // Second pass: calculate minimum and check validity
     let mut min_val = f64::MAX;
     let mut all_valid = true;
+    let mut any_invalid = false;
     let mut has_float = false;
     let mut found_valid = false;
     
@@ -632,6 +719,7 @@ pub fn min_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
                     all_valid = false;
                     break;
                 }
+                any_invalid = any_invalid || parent.is_invalid_due_to_validation;
             }
         }
         if !all_valid {
@@ -647,17 +735,29 @@ pub fn min_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     }
 
     // Update target cell
-    if let Some(target) = sheet.get_cell_mut(r, c) {
+    if let Some(target) = sheet.get_cell(r, c) {
         if all_valid && found_valid {
-            // Store as float if any input was float, otherwise as integer
-            if has_float {
-                target.value = CellValue::Float(min_val);
+            // Create new value
+            let new_value = if has_float {
+                CellValue::Float(min_val)
             } else {
-                target.value = CellValue::Integer(min_val as i32);
+                CellValue::Integer(min_val as i32)
+            };
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = any_invalid || !validate_ok;
             }
-            target.is_valid_value = true;
         } else {
-            target.is_valid_value = false;
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_invalid_due_to_validation = any_invalid;
+                target_mut.is_valid_value = false;
+            }
         }
     }
 
@@ -691,6 +791,7 @@ pub fn max_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     // Second pass: calculate maximum and check validity
     let mut max_val = f64::MIN;
     let mut all_valid = true;
+    let mut any_invalid = false;
     let mut has_float = false;
     let mut found_valid = false;
 
@@ -710,6 +811,7 @@ pub fn max_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
                     all_valid = false;
                     break;
                 }
+                any_invalid = any_invalid || parent.is_invalid_due_to_validation;
             }
         }
         if !all_valid {
@@ -724,17 +826,29 @@ pub fn max_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         }
     }
 
-    if let Some(target) = sheet.get_cell_mut(r, c) {
+    if let Some(target) = sheet.get_cell(r, c) {
         if all_valid && found_valid {
-            // Store as float if any input was float, otherwise as integer
-            if has_float {
-                target.value = CellValue::Float(max_val);
+            // Create new value
+            let new_value = if has_float {
+                CellValue::Float(max_val)
             } else {
-                target.value = CellValue::Integer(max_val as i32);
+                CellValue::Integer(max_val as i32)
+            };
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = any_invalid || !validate_ok;
             }
-            target.is_valid_value = true;
         } else {
-            target.is_valid_value = false;
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_invalid_due_to_validation = any_invalid;
+                target_mut.is_valid_value = false;
+            }
         }
     }
 
@@ -768,6 +882,7 @@ pub fn sum_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     // Second pass: calculate sum and check validity
     let mut sum = 0.0;
     let mut all_valid = true;
+    let mut any_invalid = false;
     let mut has_float = false;
     
     for i in r_min..=r_max {
@@ -785,6 +900,7 @@ pub fn sum_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
                     all_valid = false;
                     break;
                 }
+                any_invalid = any_invalid || parent.is_invalid_due_to_validation;
             }
         }
         if !all_valid {
@@ -799,18 +915,29 @@ pub fn sum_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         }
     }
     
-    // Update target cell
-    if let Some(target) = sheet.get_cell_mut(r, c) {
+    if let Some(target) = sheet.get_cell(r, c) {
         if all_valid {
-            // Store as float if any input was float, otherwise as integer
-            if has_float {
-                target.value = CellValue::Float(sum);
+            // Create new value
+            let new_value = if has_float {
+                CellValue::Float(sum)
             } else {
-                target.value = CellValue::Integer(sum as i32);
+                CellValue::Integer(sum as i32)
+            };
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = any_invalid || !validate_ok;
             }
-            target.is_valid_value = true;
         } else {
-            target.is_valid_value = false;
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_invalid_due_to_validation = any_invalid;
+                target_mut.is_valid_value = false;
+            }
         }
     }
     
@@ -845,6 +972,8 @@ pub fn avg_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     let mut sum = 0.0;
     let mut count = 0;
     let mut all_valid = true;
+    let mut any_invalid = false;
+
     
     for i in r_min..=r_max {
         for j in c_min..=c_max {
@@ -859,6 +988,7 @@ pub fn avg_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
                     all_valid = false;
                     break;
                 }
+                any_invalid = any_invalid || parent.is_invalid_due_to_validation;
             }
         }
         if !all_valid {
@@ -873,13 +1003,24 @@ pub fn avg_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         }
     }
 
-    if let Some(target) = sheet.get_cell_mut(r, c) {
+    if let Some(target) = sheet.get_cell(r, c) {
         if all_valid && count > 0 {
             let avg = sum / count as f64;
-            target.value = CellValue::Float(avg);
-            target.is_valid_value = true;
+            let new_value = CellValue::Float(avg);
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = any_invalid || !validate_ok;            }
         } else {
-            target.is_valid_value = false;
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_invalid_due_to_validation = any_invalid;
+                target_mut.is_valid_value = false;
+            }
         }
     }
 
@@ -913,6 +1054,7 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
     // Second pass: collect valid values for calculation
     let mut values = Vec::new();
     let mut all_valid = true;
+    let mut any_invalid = false;
     
     for i in r_min..=r_max {
         for j in c_min..=c_max {
@@ -926,6 +1068,7 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
                     all_valid = false;
                     break;
                 }
+                any_invalid = any_invalid || parent.is_invalid_due_to_validation;
             }
         }
         if !all_valid {
@@ -940,7 +1083,7 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
         }
     }
 
-    if let Some(target) = sheet.get_cell_mut(r, c) {
+    if let Some(target) = sheet.get_cell(r, c) {
         if all_valid && values.len() >= 1 {
             // Calculate mean
             let sum: f64 = values.iter().sum();
@@ -957,10 +1100,22 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
             // Calculate standard deviation (sample)
             let stdev = (variance as f64).sqrt() as f64;
             
-            target.value = CellValue::Float(stdev);
-            target.is_valid_value = true;
+            let new_value = CellValue::Float(stdev);
+            
+            // Check validation
+            let validate_ok = target.validate_value(&new_value);
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = any_invalid || !validate_ok;
+            }
         } else {
-            target.is_valid_value = false;
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_invalid_due_to_validation = any_invalid;
+                target_mut.is_valid_value = false;
+            }
         }
     }
 
@@ -1022,44 +1177,184 @@ fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
     }
 }
 
-// Add a new function to validate cell types
-pub fn validate_cell_type(sheet: &mut Sheet, command: &str) -> bool {
-    let parts: Vec<&str> = command.trim()[9..].split_whitespace().collect();
+
+// Add a function to handle validation commands
+pub fn validate_cells(sheet: &mut Sheet, command: &str) -> bool {
+    let command = command.trim();
+    let parts: Vec<&str> = command[9..].split_whitespace().collect();
+    
     if parts.len() != 2 {
         return false;
     }
     
     let cell_ref = parts[0];
-    let type_str = parts[1];
+    let validation_type = parts[1];
     
-    // Get cell coordinates
-    let (row, col) = match Sheet::parse_cell_ref(cell_ref) {
+    // Parse the validation rule
+    let rule = if validation_type == "INT" {
+        ValidationRule::Integer
+    } else if validation_type == "FLOAT" {
+        ValidationRule::Float
+    } else if validation_type == "NONE" {
+        ValidationRule::None
+    } else if validation_type.contains("..") {
+        // Range validation (e.g., 0..100)
+        let range_parts: Vec<&str> = validation_type.split("..").collect();
+        if range_parts.len() != 2 {
+            return false;
+        }
+        
+        let min = match range_parts[0].parse::<f64>() {
+            Ok(val) => val,
+            Err(_) => return false,
+        };
+        
+        let max = match range_parts[1].parse::<f64>() {
+            Ok(val) => val,
+            Err(_) => return false,
+        };
+        
+        if min > max {
+            return false;
+        }
+        
+        ValidationRule::Range(min, max)
+    } else {
+        return false;
+    };
+    
+    // Check if it's a named range
+    if sheet.has_named_range(cell_ref) {
+        // Get the named range coordinates and copy them to local variables
+        let (r1, c1, r2, c2) = {
+            let range = match sheet.get_named_range(cell_ref) {
+                Some(r) => r,
+                None => return false,
+            };
+            // Clone the values we need before releasing the borrow
+            (range.r1, range.c1, range.r2, range.c2)
+        }; // Immutable borrow of sheet ends here
+        
+        // Now we can mutably borrow sheet inside the loop
+        // Apply to all cells in the named range
+        for r in r1..=r2 {
+            for c in c1..=c2 {
+                let mut check = false;
+                if let Some(cell) = sheet.get_cell_mut(r, c) {
+                    // Apply rule
+                    cell.validation_rule = rule.clone();
+                    
+                    // Check if current value is valid
+                    let org=cell.is_invalid_due_to_validation;
+                    let is_valid = cell.validate_value(&cell.value);
+                    check = !is_valid == org;
+                    cell.is_invalid_due_to_validation = !is_valid;
+                }
+                
+                if !check {
+                    update_cell_children(sheet, r, c);
+                }
+            }
+        }
+        
+        return true;
+    }
+    // Check if it's a cell range (contains ':')
+    else if cell_ref.contains(':') {
+        let range_parts: Vec<&str> = cell_ref.split(':').collect();
+        if range_parts.len() != 2 {
+            return false;
+        }
+        
+        let (start_r, start_c) = match Sheet::parse_cell_ref(range_parts[0]) {
+            Some(pos) => pos,
+            None => return false,
+        };
+        
+        let (end_r, end_c) = match Sheet::parse_cell_ref(range_parts[1]) {
+            Some(pos) => pos,
+            None => return false,
+        };
+        
+        let r_min = std::cmp::min(start_r, end_r);
+        let r_max = std::cmp::max(start_r, end_r);
+        let c_min = std::cmp::min(start_c, end_c);
+        let c_max = std::cmp::max(start_c, end_c);
+        
+        // Apply to all cells in range
+        for r in r_min..=r_max {
+            for c in c_min..=c_max {
+                let mut check = false;
+                if let Some(cell) = sheet.get_cell_mut(r, c) {
+                    // Apply rule
+                    cell.validation_rule = rule.clone();
+                    
+                    let org=cell.is_invalid_due_to_validation;
+                    let is_valid = cell.validate_value(&cell.value);
+                    check = !is_valid == org;
+                    cell.is_invalid_due_to_validation = !is_valid;
+                }
+                
+                if !check {
+                    update_cell_children(sheet, r, c);
+                }
+            }
+        }
+        
+        return true;
+    }
+    // Single cell validation
+    else {
+        let (row, col) = match Sheet::parse_cell_ref(cell_ref) {
+            Some(pos) => pos,
+            None => return false,
+        };
+        
+        // Apply the rule
+        let mut check = false;
+        if let Some(cell) = sheet.get_cell_mut(row, col) {
+            cell.validation_rule = rule;
+            
+            let org=cell.is_invalid_due_to_validation;
+            let is_valid = cell.validate_value(&cell.value);
+            check = !is_valid == org;
+            cell.is_invalid_due_to_validation = !is_valid;
+        }
+        
+        if !check {
+            update_cell_children(sheet, row, col);
+        }
+        
+        return true;
+    }
+}
+
+// Add a function to handle named ranges
+pub fn define_named_range(sheet: &mut Sheet, command: &str) -> bool {
+    let parts: Vec<&str> = command.trim()[5..].split_whitespace().collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    
+    let range_ref = parts[0];
+    let name = parts[1];
+    
+    // Parse the range
+    let range_parts: Vec<&str> = range_ref.split(':').collect();
+    if range_parts.len() != 2 {
+        return false;
+    }
+    
+    let (start_r, start_c) = match Sheet::parse_cell_ref(range_parts[0]) {
         Some(pos) => pos,
         None => return false,
     };
     
-    // Get the cell
-    let cell = match sheet.get_cell_mut(row, col) {
-        Some(c) => c,
+    let (end_r, end_c) = match Sheet::parse_cell_ref(range_parts[1]) {
+        Some(pos) => pos,
         None => return false,
     };
     
-    // Update the cell type
-    match type_str {
-        "int" => {
-            // Convert current value to int if it's a float
-            if let CellValue::Float(f) = cell.value {
-                cell.value = CellValue::Integer(f as i32);
-            }
-            true
-        },
-        "float" => {
-            // Convert current value to float if it's an int
-            if let CellValue::Integer(i) = cell.value {
-                cell.value = CellValue::Float(i as f64);
-            }
-            true
-        },
-        _ => false,
-    }
+    // Add the named range
+    sheet.add_named_range(name, start_r, start_c, end_r, end_c)
 }

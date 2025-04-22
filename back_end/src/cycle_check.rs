@@ -227,23 +227,75 @@ pub fn extract_sleep_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c
     }
 }
 
-// Validate formula by checking for cycles
+// Add a standalone helper function to convert column index to reference
+fn index_to_column_ref(index: usize) -> String {
+    let mut result = String::new();
+    let mut idx = index;
+    
+    loop {
+        let remainder = idx % 26;
+        result.push((b'A' + remainder as u8) as char);
+        idx = idx / 26;
+        if idx == 0 {
+            break;
+        }
+        idx -= 1; // Adjust for 0-based indexing
+    }
+    
+    // Reverse the string since we built it backwards
+    result.chars().rev().collect()
+}
+
+// Add helper function to resolve named ranges in formulas for cycle checking
+pub fn resolve_named_range_in_formula(sheet: &Sheet, expr: &str) -> String {
+    // Check for function pattern where argument might be a named range
+    if let Some(open_paren) = expr.find('(') {
+        if let Some(close_paren) = expr.rfind(')') {
+            let func_name = &expr[..open_paren];
+            let arg = &expr[open_paren+1..close_paren].trim();
+            
+            // If it's a single term (no colons) and is a named range
+            if !arg.contains(':') && sheet.has_named_range(arg) {
+                if let Some(range) = sheet.get_named_range(arg) {
+                    // Use our local function instead of Parser method
+                    let start_col = index_to_column_ref(range.c1);
+                    let end_col = index_to_column_ref(range.c2);
+                    
+                    let range_str = format!("{}{}:{}{}", 
+                        start_col, range.r1 + 1,
+                        end_col, range.r2 + 1);
+                    
+                    return format!("{}({})", func_name, range_str);
+                }
+            }
+        }
+    }
+    
+    // Return original if no named range found
+    expr.to_string()
+}
+
+// Update is_valid_formula to handle named ranges
 pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, formula_type: i32) -> bool {
+    // Check for named ranges in the expression
+    let processed_expr = resolve_named_range_in_formula(sheet, expr);
+    
+    // Continue with the original logic using the processed expression
     if formula_type == 2 {
         let mut r1 = 0;
         let mut c1 = 0;
         let mut r2 = 0;
         let mut c2 = 0;
         
-        if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
-           expr.starts_with("AVG(") || expr.starts_with("SUM(") {
-            extract_range(&expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
+        if processed_expr.starts_with("MIN(") || processed_expr.starts_with("MAX(") ||
+           processed_expr.starts_with("AVG(") || processed_expr.starts_with("SUM(") {
+            extract_range(&processed_expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
             return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, true);
-        } else if expr.starts_with("STDEV(") {
-            extract_range(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
+        } else if processed_expr.starts_with("STDEV(") {
+            extract_range(&processed_expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, true);
-        } else if expr.starts_with("SLEEP(") {
-            extract_sleep_arg(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
+        } else if processed_expr.starts_with("SLEEP(") {
+            extract_sleep_arg(&processed_expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             if r1 == -1 {
                 return true;
             } else {
@@ -256,7 +308,7 @@ pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, f
         let mut r2 = 0;
         let mut c2 = 0;
         
-        extract_range(expr, &mut r1, &mut c1, &mut r2, &mut c2);
+        extract_range(&processed_expr, &mut r1, &mut c1, &mut r2, &mut c2);
         if r1 == -1 {
             return true;
         } else {
