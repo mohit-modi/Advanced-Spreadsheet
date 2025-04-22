@@ -20,6 +20,31 @@ fn test_sheet_creation() {
     assert!(invalid_sheet4.is_none());
 }
 
+// #[test]
+// fn test_sheet_creation_edge_cases() {
+//     // Test various sheet sizes
+//     let sheet = create_sheet(1, 1).unwrap();
+//     assert_eq!(sheet.get_rows(), 1);
+//     assert_eq!(sheet.get_cols(), 1);
+    
+//     let sheet = create_sheet(100, 100).unwrap();
+//     assert_eq!(sheet.get_rows(), 100);
+//     assert_eq!(sheet.get_cols(), 100);
+    
+//     // Maximum allowed size
+//     let sheet = create_sheet(999, 18278).unwrap();
+//     assert_eq!(sheet.get_rows(), 999);
+//     assert_eq!(sheet.get_cols(), 18278);
+    
+//     // Invalid dimensions should return None
+//     assert!(create_sheet(0, 10).is_none());
+//     assert!(create_sheet(10, 0).is_none());
+//     assert!(create_sheet(1000, 10).is_none());
+//     assert!(create_sheet(10, 20000).is_none());
+//     // usize can't be negative, so test with the max value instead
+//     assert!(create_sheet(usize::MAX, 10).is_none());
+// }
+
 #[test]
 fn test_cell_access() {
     let mut sheet = create_sheet(5, 5).unwrap();
@@ -65,6 +90,42 @@ fn test_viewport_scrolling() {
 }
 
 #[test]
+fn test_viewport_handling() {
+    let mut sheet = create_sheet(100, 100).unwrap();
+    
+    // Test scrolling to boundaries
+    // First, scroll to 0,0
+    // sheet.set_view_position(0, 0);
+    assert_eq!(sheet.get_view_row(), 0);
+    assert_eq!(sheet.get_view_col(), 0);
+    
+    // Scroll past top-left (should stay at 0,0)
+    scroll_viewport(&mut sheet, 'w');
+    scroll_viewport(&mut sheet, 'a');
+    assert_eq!(sheet.get_view_row(), 0);
+    assert_eq!(sheet.get_view_col(), 0);
+    
+    // Scroll to bottom-right
+    for _ in 0..20 {
+        scroll_viewport(&mut sheet, 's');
+        scroll_viewport(&mut sheet, 'd');
+    }
+    
+    assert_eq!(sheet.get_view_row(), 90);
+    assert_eq!(sheet.get_view_col(), 90);
+    
+    // Test direct scrolling to a cell
+    scroll_to_cell(&mut sheet, "A1");
+    assert_eq!(sheet.get_view_row(), 0);
+    assert_eq!(sheet.get_view_col(), 0);
+    
+    scroll_to_cell(&mut sheet, "Z100");
+    // Should scroll to put this cell in view
+    assert!(sheet.get_view_row() > 0);
+    assert!(sheet.get_view_col() > 0);
+}
+
+#[test]
 fn test_cell_reference_parsing() {
     // Test simple cell references
     let cell_ref = parse_cell_ref("A1");
@@ -96,6 +157,29 @@ fn test_view_sheet() {
     // Test with output enabled and disabled
     view_sheet(&sheet, true);
     view_sheet(&sheet, false);
+}
+
+#[test]
+fn test_view_functionality() {
+    let mut sheet = create_sheet(10, 10).unwrap();
+    
+    // Set up some values to view
+    let cell = sheet.get_cell_mut(0, 0).unwrap();
+    cell.value = 42;
+    
+    // Test viewing with output enabled and disabled
+    sheet.set_output(true);
+    view_sheet(&sheet, true);
+    
+    sheet.set_output(false);
+    view_sheet(&sheet, false);
+    
+    // Re-enable output for further tests
+    sheet.set_output(true);
+    
+    // Test with different viewport positions
+    scroll_to_cell(&mut sheet, "F6");
+    view_sheet(&sheet, true);
 }
 
 #[test]
