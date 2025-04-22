@@ -171,6 +171,45 @@ fn test_extract_range_edge_cases() {
 }
 
 #[test]
+fn test_extract_range_advanced() {
+    let mut r1 = -1;
+    let mut c1 = -1;
+    let mut r2 = -1;
+    let mut c2 = -1;
+    
+    // Test with extra spaces
+    extract_range("  A1  :  B2  ", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    assert_eq!(r2, 1);
+    assert_eq!(c2, 1);
+    
+    // Test with lowercase
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_range("a1:b2", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    assert_eq!(r2, 1);
+    assert_eq!(c2, 1);
+    
+    // Test multi-character column references
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_range("AA1:AB2", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 26);
+    assert_eq!(r2, 1);
+    assert_eq!(c2, 27);
+    
+    // Test max column references
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_range("ZZ1:ZZ2", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 701); // ZZ is 26*26+25 = 701
+    assert_eq!(r2, 1);
+    assert_eq!(c2, 701);
+}
+
+#[test]
 fn test_extract_sleep_arg() {
     let mut r1 = -1;
     let mut c1 = -1;
@@ -190,6 +229,36 @@ fn test_extract_sleep_arg() {
     r1 = 0;
     extract_sleep_arg(")", &mut r1, &mut c1, &mut r2, &mut c2);
     assert_eq!(r1, -1);
+}
+
+#[test]
+fn test_extract_sleep_arg_advanced() {
+    let mut r1 = -1;
+    let mut c1 = -1;
+    let mut r2 = -1;
+    let mut c2 = -1;
+    
+    // Test with spaces
+    extract_sleep_arg("  500  )", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, -1); // Numeric constant doesn't set cell coords
+    
+    // Test with cell reference and spaces
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_sleep_arg("  A1  )", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    
+    // Test with lowercase cell reference
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_sleep_arg("a1)", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 0);
+    assert_eq!(c1, 0);
+    
+    // Test with multi-character column
+    r1 = -1; c1 = -1; r2 = -1; c2 = -1;
+    extract_sleep_arg("AB10)", &mut r1, &mut c1, &mut r2, &mut c2);
+    assert_eq!(r1, 9);
+    assert_eq!(c1, 27); // AB is 26+1 = 27
 }
 
 #[test]
@@ -268,4 +337,28 @@ fn test_extract_parents() {
     assert_eq!(r1, 0);
     assert_eq!(c1, 1);
     assert!(!is_range);
+}
+
+#[test]
+fn test_nested_cycles() {
+    let mut sheet = Sheet::new(10, 10).unwrap();
+    
+    // Create a nested dependency structure
+    // A1 -> B1 -> C1
+    //       B1 -> C2
+    //       B1 -> C3 -> D1 -> A1 (cycle)
+    evaluate_assignment(&mut sheet, "A1=5", false);
+    evaluate_assignment(&mut sheet, "B1=A1", false);
+    evaluate_assignment(&mut sheet, "C1=B1", false);
+    evaluate_assignment(&mut sheet, "C2=B1", false);
+    evaluate_assignment(&mut sheet, "C3=B1", false);
+    evaluate_assignment(&mut sheet, "D1=C3", false);
+    
+    // Trying to make A1 depend on D1 should detect a cycle
+    let result = check_for_cycle(&mut sheet, 0, 0, 2, 2, 2, 2, false);
+    assert!(result); // Should detect cycle
+    
+    // Making other cells depend on each other should be fine
+    let result = check_for_cycle(&mut sheet, 0, 0, 2, 0, 2, 0, false);
+    assert!(!result); // No cycle here
 }

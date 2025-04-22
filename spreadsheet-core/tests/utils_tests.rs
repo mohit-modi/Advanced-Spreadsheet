@@ -100,3 +100,49 @@ fn test_queue_edge_cases() {
     }
     assert!(is_queue_empty(&queue));
 }
+
+#[test]
+fn test_stack_operations_advanced() {
+    let mut stack = create_stack();
+    
+    // Test empty stack properties
+    assert!(is_stack_empty(&stack));
+    assert_eq!(pop(&mut stack), None);
+    
+    // Test with large number of elements
+    for i in 0..1000 {
+        push(&mut stack, (i, i));
+    }
+    
+    assert!(!is_stack_empty(&stack));
+    
+    // Test popping in LIFO order
+    for i in (0..1000).rev() {
+        assert_eq!(pop(&mut stack), Some((i, i)));
+    }
+    
+    assert!(is_stack_empty(&stack));
+}
+
+#[test]
+fn test_queue_operations_advanced() {
+    let mut queue = create_queue();
+    
+    // Test empty queue properties
+    assert!(is_queue_empty(&queue));
+    assert_eq!(dequeue(&mut queue), None);
+    
+    // Test with large number of elements
+    for i in 0..1000 {
+        enqueue(&mut queue, (i, i));
+    }
+    
+    assert!(!is_queue_empty(&queue));
+    
+    // Test dequeuing in FIFO order
+    for i in 0..1000 {
+        assert_eq!(dequeue(&mut queue), Some((i, i)));
+    }
+    
+    assert!(is_queue_empty(&queue));
+}

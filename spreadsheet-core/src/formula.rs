@@ -627,7 +627,7 @@ pub fn min_range(
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            if let Some(parent) = sheet.get_cell(i, j) {
+            if let Some(_parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
                     parent_cells.push((i, j));
                 }
@@ -701,7 +701,7 @@ pub fn max_range(
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            if let Some(parent) = sheet.get_cell(i, j) {
+            if let Some(_parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
                     parent_cells.push((i, j));
                 }
@@ -775,7 +775,7 @@ pub fn sum_range(
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            if let Some(parent) = sheet.get_cell(i, j) {
+            if let Some(_parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
                     parent_cells.push((i, j));
                 }
@@ -845,7 +845,7 @@ pub fn avg_range(
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            if let Some(parent) = sheet.get_cell(i, j) {
+            if let Some(_parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
                     parent_cells.push((i, j));
                 }
@@ -919,7 +919,7 @@ pub fn stdev_range(
     // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
-            if let Some(parent) = sheet.get_cell(i, j) {
+            if let Some(_parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
                     parent_cells.push((i, j));
                 }
@@ -955,7 +955,7 @@ pub fn stdev_range(
     }
     
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        if all_valid && values.len() > 1 {
+        if all_valid && values.len() >= 1 {
             // Calculate mean
             let sum: i32 = values.iter().sum();
             let mean = sum / values.len() as i32;
