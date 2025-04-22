@@ -622,21 +622,30 @@ pub fn min_range(
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
 
-    let mut min_val = i32::MAX;
-    let mut all_valid = true;
-    let mut parent_cells = Vec::new(); // Store cells that need relationships
+    let mut parent_cells = Vec::new();
 
-    // First pass: validate and collect values
+    // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    // Store for later processing
                     parent_cells.push((i, j));
                 }
+            }
+        }
+    }
 
+    // Second pass: calculate minimum and check validity
+    let mut min_value = i32::MAX;
+    let mut all_valid = true;
+    let mut found_valid = false;
+
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
+            if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    min_val = min(min_val, parent.value);
+                    min_value = min(min_value, parent.value);
+                    found_valid = true;
                 } else {
                     all_valid = false;
                     break;
@@ -648,17 +657,16 @@ pub fn min_range(
         }
     }
 
-    // Second pass: create parent-child relationships
+    // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
 
-    // Update target cell
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        if all_valid {
-            target.value = min_val;
+        if all_valid && found_valid {
+            target.value = min_value;
             target.is_valid_value = true;
         } else {
             target.is_valid_value = false;
@@ -688,21 +696,30 @@ pub fn max_range(
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
 
-    let mut max_val = i32::MIN;
-    let mut all_valid = true;
-    let mut parent_cells = Vec::new(); // Store cells that need relationships
+    let mut parent_cells = Vec::new();
 
-    // First pass: validate and collect values
+    // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    // Store for later processing
                     parent_cells.push((i, j));
                 }
+            }
+        }
+    }
 
+    // Second pass: calculate maximum and check validity
+    let mut max_value = i32::MIN;
+    let mut all_valid = true;
+    let mut found_valid = false;
+
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
+            if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    max_val = max(max_val, parent.value);
+                    max_value = max(max_value, parent.value);
+                    found_valid = true;
                 } else {
                     all_valid = false;
                     break;
@@ -714,17 +731,16 @@ pub fn max_range(
         }
     }
 
-    // Second pass: create parent-child relationships
+    // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
 
-    // Update target cell
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        if all_valid {
-            target.value = max_val;
+        if all_valid && found_valid {
+            target.value = max_value;
             target.is_valid_value = true;
         } else {
             target.is_valid_value = false;
@@ -754,19 +770,25 @@ pub fn sum_range(
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
 
-    let mut sum = 0;
-    let mut all_valid = true;
-    let mut parent_cells = Vec::new(); // Store cells that need relationships
+    let mut parent_cells = Vec::new();
 
-    // First pass: validate and collect values
+    // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    // Store for later processing
                     parent_cells.push((i, j));
                 }
+            }
+        }
+    }
 
+    // Second pass: calculate sum and check validity
+    let mut all_valid = true;
+    let mut sum = 0;
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
+            if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
                     sum += parent.value;
                 } else {
@@ -780,7 +802,7 @@ pub fn sum_range(
         }
     }
 
-    // Second pass: create parent-child relationships
+    // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
@@ -817,21 +839,28 @@ pub fn avg_range(
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
-
-    let mut sum = 0;
-    let mut count = 0;
-    let mut all_valid = true;
-    let mut parent_cells = Vec::new(); // Store cells that need relationships
-
-    // First pass: validate and collect values
+    
+    let mut parent_cells = Vec::new();
+    
+    // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    // Store for later processing
                     parent_cells.push((i, j));
                 }
-
+            }
+        }
+    }
+    
+    // Second pass: calculate sum and check validity
+    let mut sum = 0;
+    let mut count = 0;
+    let mut all_valid = true;
+    
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
+            if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
                     sum += parent.value;
                     count += 1;
@@ -845,26 +874,27 @@ pub fn avg_range(
             break;
         }
     }
-
-    // Second pass: create parent-child relationships
+    
+    // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
-
-    // Update target cell
+    
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        target.is_valid_value = all_valid && count > 0;
         if all_valid && count > 0 {
             target.value = sum / count;
+            target.is_valid_value = true;
+        } else {
+            target.is_valid_value = false;
         }
     }
-
+    
     if !is_recalculate {
         update_cell_children(sheet, r, c);
     }
-
+    
     true
 }
 
@@ -883,27 +913,29 @@ pub fn stdev_range(
     let r_max = max(r1, r2) as usize;
     let c_min = min(c1, c2) as usize;
     let c_max = max(c1, c2) as usize;
-
-    let mut sum = 0;
-    let mut count = 0;
-    let mut all_valid = true;
-    let mut values = Vec::new();
-    let mut parent_cells = Vec::new(); // Store cells that need relationships
-
-    // First pass: calculate sum and count
+    
+    let mut parent_cells = Vec::new();
+    
+    // First pass: collect ALL cells in the range (no early breaks)
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if !is_recalculate {
-                    // Store for later processing
                     parent_cells.push((i, j));
                 }
-
+            }
+        }
+    }
+    
+    // Second pass: collect valid values for calculation
+    let mut values = Vec::new();
+    let mut all_valid = true;
+    
+    for i in r_min..=r_max {
+        for j in c_min..=c_max {
+            if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    let value = parent.value;
-                    values.push(value);
-                    sum += value;
-                    count += 1;
+                    values.push(parent.value);
                 } else {
                     all_valid = false;
                     break;
@@ -914,39 +946,40 @@ pub fn stdev_range(
             break;
         }
     }
-
-    // Second pass: create parent-child relationships
+    
+    // Set up parent-child relationships for ALL cells
     if !is_recalculate {
         for (i, j) in parent_cells {
             make_child(sheet, i, j, r, c);
         }
     }
-
-    // Update target cell
+    
     if let Some(target) = sheet.get_cell_mut(r, c) {
-        target.is_valid_value = all_valid && count > 1;
-
-        if all_valid && count > 1 {
-            let mean = sum / count;
-            let mut variance = 0.0;
-
-            // Calculate variance
-            for value in values {
-                let diff = value - mean;
-                variance += (diff * diff) as f64;
+        if all_valid && values.len() > 1 {
+            // Calculate mean
+            let sum: i32 = values.iter().sum();
+            let mean = sum / values.len() as i32;
+            
+            // Calculate sum of squared differences
+            let mut sum_sq_diff = 0;
+            for val in &values {
+                let diff = val - mean;
+                sum_sq_diff += diff * diff;
             }
-            variance /= count as f64;
-
-            // Calculate standard deviation
-            let stdev = (variance.sqrt() + 0.5) as i32; // Round to nearest int
-            target.value = stdev;
+            
+            // Calculate standard deviation (integer approximation)
+            let variance = sum_sq_diff / (values.len() as i32);
+            target.value = (variance as f64).sqrt() as i32;
+            target.is_valid_value = true;
+        } else {
+            target.is_valid_value = false;
         }
     }
-
+    
     if !is_recalculate {
         update_cell_children(sheet, r, c);
     }
-
+    
     true
 }
 
