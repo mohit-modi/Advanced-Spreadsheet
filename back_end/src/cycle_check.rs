@@ -332,9 +332,40 @@ pub fn extract_parents(_sheet: &Sheet, expr: &str, r1: &mut i32, c1: &mut i32, r
         } else if expr.starts_with("SLEEP(") {
             extract_sleep_arg(&expr[6..], r1, c1, r2, c2);
             *is_range = false;
+        } 
+        // Add new trigonometric functions
+        else if expr.starts_with("SIN(") || expr.starts_with("COS(") || 
+                expr.starts_with("TAN(") {
+            extract_trig_arg(&expr[4..], r1, c1, r2, c2);
+            *is_range = false;
+        } else if expr.starts_with("ASIN(") || expr.starts_with("ACOS(") || 
+                   expr.starts_with("ATAN(") {
+            extract_trig_arg(&expr[5..], r1, c1, r2, c2);
+            *is_range = false;
         }
     } else if formula_type == 1 || formula_type == 0 {
         extract_range(expr, r1, c1, r2, c2);
         *is_range = false;
+    }
+}
+
+// Add a helper function to extract trigonometric function arguments
+fn extract_trig_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32) {
+    if let Some(close_paren) = expr.rfind(')') {
+        let arg = expr[..close_paren].trim();
+        
+        // Check if the argument is a cell reference
+        if let Some((row, col)) = Sheet::parse_cell_ref(arg) {
+            *r1 = row as i32;
+            *c1 = col as i32;
+            *r2 = row as i32;
+            *c2 = col as i32;
+        } else {
+            // Not a cell reference, set to invalid indices
+            *r1 = -1;
+            *c1 = -1;
+            *r2 = -1;
+            *c2 = -1;
+        }
     }
 }

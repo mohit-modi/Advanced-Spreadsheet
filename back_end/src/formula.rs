@@ -569,6 +569,18 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
                         return avg_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
                     } else if func_name == "STDEV" {
                         return stdev_range(sheet, row, col, r1, c1, r2, c2, is_recalculate);
+                    } else if func_name == "SIN" {
+                        return sin_function(sheet, row, col, arg, is_recalculate);
+                    } else if func_name == "COS" {
+                        return cos_function(sheet, row, col, arg, is_recalculate);
+                    } else if func_name == "TAN" {
+                        return tan_function(sheet, row, col, arg, is_recalculate);
+                    } else if func_name == "ASIN" {
+                        return asin_function(sheet, row, col, arg, is_recalculate);
+                    } else if func_name == "ACOS" {
+                        return acos_function(sheet, row, col, arg, is_recalculate);
+                    } else if func_name == "ATAN" {
+                        return atan_function(sheet, row, col, arg, is_recalculate);
                     }
                 }
             }
@@ -596,7 +608,7 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
         extract_range(&expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
         avg_range(sheet, row, col, r1, c1, r2, c2, is_recalculate)
     } else if expr.starts_with("STDEV(") {
-        extract_range(&expr[5..], &mut r1, &mut c1, &mut r2, &mut c2);
+        extract_range(&expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
         stdev_range(sheet, row, col, r1, c1, r2, c2, is_recalculate)
     } else if expr.starts_with("SLEEP(") {
         // Extract the argument (either cell reference or direct value)
@@ -671,6 +683,44 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
             update_cell_children(sheet, row, col);
         }
         true
+    } 
+    // Add new trigonometric functions
+    else if expr.starts_with("SIN(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            sin_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
+    } else if expr.starts_with("COS(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            cos_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
+    } else if expr.starts_with("TAN(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            tan_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
+    } else if expr.starts_with("ASIN(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            asin_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
+    } else if expr.starts_with("ACOS(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            acos_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
+    } else if expr.starts_with("ATAN(") {
+        if let Some(arg) = extract_trig_arg(&expr) {
+            atan_function(sheet, row, col, arg, is_recalculate)
+        } else {
+            false
+        }
     } else {
         false
     }
@@ -1126,6 +1176,440 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
     true
 }
 
+// SIN function implementation
+pub fn sin_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate sin and set the result
+    if is_valid {
+        let result = value.sin();
+        let new_value = CellValue::Float(result);
+        
+        // Check validation
+        let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+            target.validate_value(&new_value)
+        } else {
+            false
+        };
+        
+        // Apply value and validation status
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.value = new_value;
+            target_mut.is_valid_value = true;
+            target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// COS function implementation
+pub fn cos_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate cos and set the result
+    if is_valid {
+        let result = value.cos();
+        let new_value = CellValue::Float(result);
+        
+        // Check validation
+        let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+            target.validate_value(&new_value)
+        } else {
+            false
+        };
+        
+        // Apply value and validation status
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.value = new_value;
+            target_mut.is_valid_value = true;
+            target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// TAN function implementation
+pub fn tan_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate tan and set the result
+    if is_valid {
+        let result = value.tan();
+        let new_value = CellValue::Float(result);
+        
+        // Check validation
+        let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+            target.validate_value(&new_value)
+        } else {
+            false
+        };
+        
+        // Apply value and validation status
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.value = new_value;
+            target_mut.is_valid_value = true;
+            target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// ASIN function implementation
+pub fn asin_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate asin and set the result
+    if is_valid {
+        // Check if value is in valid range for asin (-1 to 1)
+        if value >= -1.0 && value <= 1.0 {
+            let result = value.asin();
+            let new_value = CellValue::Float(result);
+            
+            // Check validation
+            let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+                target.validate_value(&new_value)
+            } else {
+                false
+            };
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+            }
+        } else {
+            // Value out of domain for asin
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_valid_value = false;
+            }
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// ACOS function implementation
+pub fn acos_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate acos and set the result
+    if is_valid {
+        // Check if value is in valid range for acos (-1 to 1)
+        if value >= -1.0 && value <= 1.0 {
+            let result = value.acos();
+            let new_value = CellValue::Float(result);
+            
+            // Check validation
+            let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+                target.validate_value(&new_value)
+            } else {
+                false
+            };
+            
+            // Apply value and validation status
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.value = new_value;
+                target_mut.is_valid_value = true;
+                target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+            }
+        } else {
+            // Value out of domain for acos
+            if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+                target_mut.is_valid_value = false;
+            }
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// ATAN function implementation
+pub fn atan_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_recalculate: bool) -> bool {
+    let mut value = 0.0;
+    let mut is_valid = true;
+    let mut parent_invalid = false;
+    
+    // Parse the argument cell
+    if let Some((r1, c1)) = Sheet::parse_cell_ref(arg_cell) {
+        // Set up parent-child relationship
+        if !is_recalculate {
+            make_child(sheet, r1, c1, r, c);
+        }
+        
+        // Get the value from the argument cell
+        if let Some(cell) = sheet.get_cell(r1, c1) {
+            if cell.is_valid_value {
+                match cell.value {
+                    CellValue::Integer(v) => value = v as f64,
+                    CellValue::Float(v) => value = v,
+                }
+            } else {
+                is_valid = false;
+            }
+            parent_invalid = cell.is_invalid_due_to_validation;
+        } else {
+            is_valid = false;
+        }
+    } else {
+        // Try parsing as a direct number
+        if let Ok(v) = arg_cell.parse::<f64>() {
+            value = v;
+        } else {
+            is_valid = false;
+        }
+    }
+
+    // Calculate atan and set the result
+    if is_valid {
+        let result = value.atan();
+        let new_value = CellValue::Float(result);
+        
+        // Check validation
+        let validate_ok = if let Some(target) = sheet.get_cell(r, c) {
+            target.validate_value(&new_value)
+        } else {
+            false
+        };
+        
+        // Apply value and validation status
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.value = new_value;
+            target_mut.is_valid_value = true;
+            target_mut.is_invalid_due_to_validation = parent_invalid || !validate_ok;
+        }
+    } else {
+        if let Some(target_mut) = sheet.get_cell_mut(r, c) {
+            target_mut.is_invalid_due_to_validation = parent_invalid;
+            target_mut.is_valid_value = false;
+        }
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, r, c);
+    }
+    
+    true
+}
+
+// Extract argument from trig function
+fn extract_trig_arg(expr: &str) -> Option<&str> {
+    if let Some(open_paren) = expr.find('(') {
+        if let Some(close_paren) = expr.rfind(')') {
+            return Some(expr[open_paren+1..close_paren].trim());
+        }
+    }
+    None
+}
+
 // Helper function to clean up old formula dependencies
 fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
     let cell_has_formula = if let Some(cell) = sheet.get_cell(row, col) {
@@ -1176,7 +1660,6 @@ fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
         }
     }
 }
-
 
 // Add a function to handle validation commands
 pub fn validate_cells(sheet: &mut Sheet, command: &str) -> bool {

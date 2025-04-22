@@ -16,7 +16,7 @@ pub enum CommandType {
     ScrollTo,        // scroll_to command
     Assignment,      // Simple assignment (cell = value)
     Arithmetic,      // Any arithmetic operation (+,-,*,/)
-    Function,        // Any function (MIN,MAX,AVG,SUM,STDEV,SLEEP)
+    Function,        // Any function (MIN,MAX,AVG,SUM,STDEV,SLEEP,SIN,COS,TAN,ASIN,ACOS,ATAN)
     Control,         // enable/disable output
     Validate,        // validate cell type command
     NameRange,       // name range command
@@ -300,54 +300,37 @@ impl Parser {
     
     // Check if function is valid
     pub fn is_valid_function(&self, expr: &str) -> bool {
-        // Extract function name
-        let expr = expr.trim();
-        let open_paren_pos = expr.find('(');
-        
-        if open_paren_pos.is_none() {
-            return false;
-        }
-        
-        let func_name = &expr[..open_paren_pos.unwrap()];
-        
-        // Check for closing parenthesis
-        let close_paren_pos = expr.rfind(')');
-        if close_paren_pos.is_none() || close_paren_pos.unwrap() <= open_paren_pos.unwrap() {
-            return false;
-        }
-        
-        // Make sure there's no trailing content after closing parenthesis
-        if close_paren_pos.unwrap() < expr.len() - 1 {
-            return false;
-        }
-        
-        // Extract argument
-        let arg = &expr[open_paren_pos.unwrap()+1..close_paren_pos.unwrap()].trim();
-        
-        // Handle SLEEP function - must not be a range
-        if func_name == "SLEEP" {
-            if arg.is_empty() {
-                return false;
-            }
+        // Check if it's a function call
+        if expr.contains('(') && expr.contains(')') {
+            let open_paren = expr.find('(').unwrap();
+            let func_name = &expr[..open_paren];
             
-            // Reject ranges for SLEEP function
-            if arg.contains(':') {
-                return false;
+            // Add the new trigonometric functions to the valid functions list
+            match func_name {
+                "MIN" | "MAX" | "SUM" | "AVG" | "STDEV" | "SLEEP" | 
+                "SIN" | "COS" | "TAN" | "ASIN" | "ACOS" | "ATAN" => {
+                    // Check if the argument is a valid reference or constant
+                    let close_paren = expr.rfind(')').unwrap();
+                    let arg = &expr[open_paren+1..close_paren].trim();
+                    
+                    // For most functions, we expect a range like A1:B2
+                    if func_name == "MIN" || func_name == "MAX" || 
+                       func_name == "SUM" || func_name == "AVG" || 
+                       func_name == "STDEV" {
+                        return self.is_valid_range(arg) || self.has_named_range(arg);
+                    } 
+                    // For trigonometric functions and SLEEP, we expect a single cell or constant
+                    else if func_name == "SIN" || func_name == "COS" || 
+                            func_name == "TAN" || func_name == "ASIN" || 
+                            func_name == "ACOS" || func_name == "ATAN" || 
+                            func_name == "SLEEP" {
+                        return self.is_valid_cell(arg) || 
+                               self.is_valid_signed_constant(arg) ||
+                               self.has_named_range(arg);
+                    }
+                },
+                _ => return false // Unknown function
             }
-            
-            // Check if argument is a valid cell reference or constant
-            let first_char = arg.chars().next().unwrap_or(' ');
-            if first_char.is_ascii_alphabetic() {
-                return self.is_valid_cell(arg);
-            }
-            
-            return self.is_valid_signed_constant(arg);
-        }
-        
-        // Other functions (MIN, MAX, AVG, SUM, STDEV)
-        if func_name == "MIN" || func_name == "MAX" || func_name == "AVG" || 
-           func_name == "SUM" || func_name == "STDEV" {
-            return self.is_valid_range(arg);
         }
         
         false
@@ -478,7 +461,7 @@ impl Parser {
             let expr = &input[equals_pos+1..].trim();
             
             // Check for function calls - standard library functions
-            let function_prefixes = ["MIN(", "MAX(", "AVG(", "SUM(", "STDEV(", "SLEEP("];
+            let function_prefixes = ["MIN(", "MAX(", "AVG(", "SUM(", "STDEV(", "SLEEP(", "SIN(", "COS(", "TAN(", "ASIN(", "ACOS(", "ATAN("];
             
             for &prefix in &function_prefixes {
                 if expr.starts_with(prefix) {
@@ -487,12 +470,12 @@ impl Parser {
                         return CommandType::Invalid;
                     }
                     
-                    // For functions that require a range (all except SLEEP)
+                    // For functions that require a range (all except SLEEP and trigonometric functions)
                     let func_name = &prefix[..prefix.len()-1]; // Remove the trailing '('
                     
-                    if func_name == "SLEEP" {
-                        // SLEEP requires a cell reference or constant, not a range
-                        let arg = &expr[6..expr.len()-1].trim();
+                    if func_name == "SLEEP" || func_name == "SIN" || func_name == "COS" || func_name == "TAN" || func_name == "ASIN" || func_name == "ACOS" || func_name == "ATAN" {
+                        // SLEEP and trigonometric functions require a cell reference or constant, not a range
+                        let arg = &expr[func_name.len()+1..expr.len()-1].trim();
                         
                         // Ensure no colon (which would indicate a range)
                         if arg.contains(':') {
