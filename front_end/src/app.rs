@@ -8,6 +8,7 @@ use crate::components::command_box::CommandBox;
 use crate::components::status_box::StatusBox;
 use crate::components::formula_bar::FormulaBar;
 use crate::models::SheetModel;
+use crate::components::help_menu::HelpMenu; // Import HelpMenu
 use leptos::logging::log;
 
 #[component]
@@ -79,7 +80,9 @@ pub fn App() -> impl IntoView {
     view! {
         <div class="container">
             <h1>"Spreadsheet"</h1>
-            
+             
+            <HelpMenu />
+
             <button 
                 class="theme-toggle" 
                 on:click=toggle_theme 
