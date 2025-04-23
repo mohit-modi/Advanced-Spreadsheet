@@ -10,6 +10,7 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
     let left_model = sheet_model.clone();
     let right_model = sheet_model.clone();
     let goto_model = sheet_model.clone();
+    let export_model = sheet_model.clone();
     
     // Create a signal for the cell navigation input
     let (cell_input, set_cell_input) = create_signal("".to_string());
@@ -24,6 +25,12 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
             goto_model.scroll_to_cell_gui(&target_cell);
             set_cell_input.set("".to_string()); // Clear the input after navigation
         }
+    };
+    
+    // Handler for the export button
+    let handle_export = move |_| {
+        log!("Export button clicked!");
+        export_model.export_sheet();
     };
     
     view! {
@@ -72,6 +79,15 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
                     />
                     <button type="submit" class="goto-button">Go</button>
                 </form>
+            </div>
+            
+            <div class="export-container">
+                <button 
+                    class="export-button"
+                    on:click=handle_export
+                >
+                    "Export"
+                </button>
             </div>
         </div>
     }

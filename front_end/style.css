@@ -86,6 +86,24 @@ h1 {
   background-color: var(--hover-color);
 }
 
+.export-container {
+  margin-left: auto; /* This pushes the export button to the right */
+}
+
+.export-button {
+  background-color: #4CAF50; /* Same as execute button */
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.export-button:hover {
+  background-color: #45a049;
+}
+
 .goto-container {
   margin-left: 10px; /* Changed from auto to 10px */
   display: flex;

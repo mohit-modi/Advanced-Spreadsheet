@@ -22,8 +22,12 @@ web-sys = { version = "0.3", features = [
     "Node",
     "console",
     "Performance",
-    "Storage"
+    "Storage",
+    "Blob",
+    "Url",
+    "HtmlAnchorElement",
 ]}
+js-sys = "0.3"
 
 # Create a path to your backend code
 [dependencies.spreadsheet_backend]

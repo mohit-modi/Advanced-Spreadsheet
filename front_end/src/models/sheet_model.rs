@@ -6,6 +6,7 @@ use spreadsheet_backend::cell::CellValue;
 use std::rc::Rc;
 use std::cell::RefCell;
 use leptos::logging::log;
+use wasm_bindgen::JsCast; // Add this import
 
 const MAX_VIEW_ROWS: usize = 10;
 const MAX_VIEW_COLS: usize = 10;
@@ -145,6 +146,10 @@ impl SheetModel {
                         
                         status = format!("(named range '{}' defined)", name);
                     }
+                },
+                CommandType::Export => {
+                    log!("Processing export command");
+                    self.export_sheet();
                 },
             }
             
@@ -413,6 +418,75 @@ impl SheetModel {
                 self.scroll_to_cell_gui(&new_cell_ref);
             }
         }
+    }
+
+    pub fn export_sheet(&self) {
+        // 1. Generate CSV content from the current sheet data
+        let csv_content = self.generate_csv_content();
+        log!("Generated CSV content: {}", csv_content);
+        
+        // 2. Create a Blob with the CSV content
+        let window = web_sys::window().expect("No global window exists");
+        let document = window.document().expect("No document exists");
+        
+        // Use JavaScript interop to create a downloadable link
+        let blob = web_sys::Blob::new_with_str_sequence(
+            &js_sys::Array::of1(&wasm_bindgen::JsValue::from_str(&csv_content))
+        ).expect("Could not create blob");
+        
+        let url = web_sys::Url::create_object_url_with_blob(&blob)
+            .expect("Could not create object URL");
+        
+        // Create and click a download link
+        let a = document.create_element("a").expect("Could not create anchor element");
+        a.set_attribute("href", &url).expect("Could not set href");
+        a.set_attribute("download", "spreadsheet.csv").expect("Could not set download attribute");
+        a.set_attribute("style", "display: none").expect("Could not set style");
+        
+        document.body().expect("No body exists").append_child(&a).expect("Could not append anchor");
+        let a: web_sys::HtmlElement = a.dyn_into().expect("Not an HTML element");
+        a.click();
+        
+        // Clean up
+        document.body().expect("No body exists").remove_child(&a).expect("Could not remove anchor");
+        web_sys::Url::revoke_object_url(&url).expect("Could not revoke object URL");
+        
+        log!("Exported spreadsheet to CSV");
+        self.status_message.set("Spreadsheet exported to CSV".to_string());
+    }
+
+    fn generate_csv_content(&self) -> String {
+        let mut csv = String::new();
+        let sheet = self.sheet.borrow();
+        
+        // Get the full sheet dimensions 
+        let rows = self.rows;
+        let cols = self.cols;
+        
+        // Generate CSV for all cells in the sheet
+        for r in 0..rows {
+            let mut row_values = Vec::new();
+            
+            for c in 0..cols {
+                if let Some(cell) = sheet.get_cell(r, c) {
+                    if cell.is_valid_value {
+                        match &cell.value {
+                            spreadsheet_backend::cell::CellValue::Integer(i) => row_values.push(i.to_string()),
+                            spreadsheet_backend::cell::CellValue::Float(f) => row_values.push(f.to_string()),
+                        }
+                    } else {
+                        row_values.push("ERROR".to_string());
+                    }
+                } else {
+                    row_values.push("".to_string());
+                }
+            }
+            
+            csv.push_str(&row_values.join(","));
+            csv.push_str("\n");
+        }
+        
+        csv
     }
 }
 
