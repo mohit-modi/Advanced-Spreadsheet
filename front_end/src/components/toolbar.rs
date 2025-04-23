@@ -1,6 +1,7 @@
 use leptos::*;
 use crate::models::SheetModel;
 use leptos::logging::log;
+use crate::components::find_replace::FindReplace; // Add this import
 
 #[component]
 pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
@@ -80,6 +81,8 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
                     <button type="submit" class="goto-button">Go</button>
                 </form>
             </div>
+            
+            <FindReplace sheet_model={sheet_model.clone()} />
             
             <div class="export-container">
                 <button 

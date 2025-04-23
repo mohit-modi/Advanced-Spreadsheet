@@ -3,10 +3,12 @@ use spreadsheet_backend::sheet::{Sheet, create_sheet, scroll_viewport, scroll_to
 use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, add_named_range};
 use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, define_named_range, validate_cells};
 use spreadsheet_backend::cell::CellValue;
+use spreadsheet_backend::Cell; // Add this import
 use std::rc::Rc;
 use std::cell::RefCell;
 use leptos::logging::log;
 use wasm_bindgen::JsCast; // Add this import
+use crate::components::find_replace::FindOptions;
 
 const MAX_VIEW_ROWS: usize = 10;
 const MAX_VIEW_COLS: usize = 10;
@@ -306,8 +308,8 @@ impl SheetModel {
         }
     }
     
-    pub fn status_message(&self) -> ReadSignal<String> {
-        self.status_message.read_only()
+    pub fn status_message(&self) -> RwSignal<String> {
+        self.status_message
     }
 
     pub fn selected_cell(&self) -> ReadSignal<Option<String>> {
@@ -530,6 +532,135 @@ impl SheetModel {
         } else {
             "cell-number".to_string()
         }
+    }
+
+    // Find the next occurrence of text in the spreadsheet
+    pub fn find_next(&self, search_text: &str, options: &FindOptions) -> Option<String> {
+        if search_text.is_empty() {
+            return None;
+        }
+
+        let sheet = self.sheet.borrow();
+        let current_cell = self.selected_cell.get();
+        
+        // Determine starting position for search
+        let (start_row, start_col) = if let Some(cell_ref) = &current_cell {
+            if let Some((r, c)) = Sheet::parse_cell_ref(cell_ref) {
+                (r, c + 1) // Start from next cell
+            } else {
+                (0, 0)
+            }
+        } else {
+            (0, 0)
+        };
+        
+        // Search from current position to end
+        for r in start_row..self.rows {
+            let col_start = if r == start_row { start_col } else { 0 };
+            for c in col_start..self.cols {
+                if let Some(cell) = sheet.get_cell(r, c) {
+                    if self.cell_matches(cell, search_text, options) {
+                        return Some(format!("{}{}", Self::column_to_letter(c), r + 1));
+                    }
+                }
+            }
+        }
+        
+        // If not found and we didn't start from beginning, search from beginning to current position
+        if start_row > 0 || start_col > 0 {
+            for r in 0..=start_row {
+                let col_limit = if r == start_row { start_col } else { self.cols };
+                for c in 0..col_limit {
+                    if let Some(cell) = sheet.get_cell(r, c) {
+                        if self.cell_matches(cell, search_text, options) {
+                            return Some(format!("{}{}", Self::column_to_letter(c), r + 1));
+                        }
+                    }
+                }
+            }
+        }
+        
+        None
+    }
+    
+    // Check if a cell matches the search criteria
+    fn cell_matches(&self, cell: &Cell, search_text: &str, options: &FindOptions) -> bool {
+        // Get cell value as string for comparison
+        let cell_text = match &cell.value {
+            CellValue::Float(f) => f.to_string(),
+            CellValue::String(s) => s.clone(),
+            CellValue::Integer(i) => i.to_string(),
+        };
+        
+        // If searching in formulas and cell has formula
+        let formula_text = if options.search_formulas && cell.has_formula {
+            cell.formula.clone()
+        } else {
+            None
+        };
+        
+        // Compare based on options
+        let search_in = |text: &str| {
+            if options.match_entire_cell {
+                if options.case_sensitive {
+                    text == search_text
+                } else {
+                    text.to_lowercase() == search_text.to_lowercase()
+                }
+            } else {
+                if options.case_sensitive {
+                    text.contains(search_text)
+                } else {
+                    text.to_lowercase().contains(&search_text.to_lowercase())
+                }
+            }
+        };
+        
+        search_in(&cell_text) || formula_text.map_or(false, |f: String| search_in(&f))
+    }
+    
+    // Replace current selected cell value with new text
+    pub fn replace_current(&self, cell_ref: &str, replace_text: &str) {
+        // Format command to update the cell
+        let command = format!("{}={}", cell_ref, replace_text);
+        self.execute_command(&command);
+    }
+    
+    // Replace all occurrences of search_text with replace_text
+    pub fn replace_all(&self, search_text: &str, replace_text: &str, options: &FindOptions) -> usize {
+        if search_text.is_empty() {
+            return 0;
+        }
+        
+        // Save current selection to restore later
+        let current_selected = self.selected_cell.get();
+        
+        // First pass: collect all matches to avoid modifying while iterating
+        let mut matches = Vec::new();
+        let sheet = self.sheet.borrow();
+        
+        for r in 0..self.rows {
+            for c in 0..self.cols {
+                if let Some(cell) = sheet.get_cell(r, c) {
+                    if self.cell_matches(cell, search_text, options) {
+                        matches.push(format!("{}{}", Self::column_to_letter(c), r + 1));
+                    }
+                }
+            }
+        }
+        
+        // Second pass: replace all matches
+        let count = matches.len();
+        for cell_ref in matches {
+            self.replace_current(&cell_ref, replace_text);
+        }
+        
+        // Restore original selection if possible
+        if let Some(cell_ref) = current_selected {
+            self.select_cell(&cell_ref);
+        }
+        
+        count
     }
 }
 
