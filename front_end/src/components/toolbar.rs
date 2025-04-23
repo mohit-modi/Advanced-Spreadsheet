@@ -77,14 +77,6 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
 
             <FindReplace sheet_model={sheet_model.clone()} />
             
-            <div class="export-container">
-                <button 
-                    class="export-button"
-                    on:click=handle_export
-                >
-                    "Export"
-                </button>
-            </div>
         </div>
     }
 }
