@@ -6,6 +6,7 @@
   --selected-cell-border: #1a73e8;
   --hover-color: #f1f3f4;
   --text-color: #202124;
+  --string-color: #006621;
   --heading-color: #5f6368;
   --bg-color: #ffffff;
   --toolbar-bg: #f9f9f9;
@@ -25,6 +26,7 @@
   --selected-cell-border: #4285f4;
   --hover-color: #3c3c3c;
   --text-color: #e8eaed;
+  --string-color: pink;
   --heading-color: #a8abb0;
   --bg-color: #202124;
   --toolbar-bg: #2d2d2d;
@@ -84,24 +86,6 @@ h1 {
 
 .toolbar button:hover {
   background-color: var(--hover-color);
-}
-
-.export-container {
-  margin-left: auto; /* This pushes the export button to the right */
-}
-
-.export-button {
-  background-color: #4CAF50; /* Same as execute button */
-  color: white;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.export-button:hover {
-  background-color: #45a049;
 }
 
 .goto-container {
@@ -241,7 +225,7 @@ h1 {
 }
 
 .cell-string {
-  color: #006621;
+  color: var(--string-color);
   font-style: italic;
 }
 
@@ -441,7 +425,7 @@ h1 {
 .help-button {
   position: absolute;
   top: 10px;
-  right: 45px; /* Position to the left of the theme toggle */
+  right: 45px; /* Keep this position for the help button */
   padding: 8px 16px; /* Increased padding for larger button */
   background-color: #1a73e8; /* Match the Execute button color */
   border: 1px solid var(--border-color);
@@ -458,6 +442,29 @@ h1 {
 
 .help-button:hover {
   background-color: #1567d3; /* Matching hover color from Execute button */
+}
+
+/* Add this new CSS for the export CSV button */
+.export-csv-button {
+  position: absolute;
+  top: 10px;
+  right: 120px; /* Position to the left of the help button */
+  padding: 8px 16px;
+  background-color: #1a73e8; /* Green color like the original export button */
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: normal;
+  cursor: pointer;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.export-csv-button:hover {
+  background-color: #1351a3;
 }
 
 /* Help Overlay */
@@ -570,7 +577,7 @@ h1 {
 }
 
 .startup-dialog {
-    background-color: white;
+    background-color: #202124;
     border-radius: 8px;
     padding: 24px;
     width: 500px;
@@ -580,8 +587,8 @@ h1 {
 
 .startup-dialog h2 {
     margin-top: 0;
-    color: #333;
-    border-bottom: 1px solid #eee;
+    color: white;
+    border-bottom: 1px solid #4a4a4a;
     padding-bottom: 12px;
 }
 
@@ -594,14 +601,14 @@ h1 {
 
 .option {
     padding: 16px;
-    border: 1px solid #ddd;
+    border: 1px solid #4a4a4a;
     border-radius: 4px;
-    background-color: #f9f9f9;
+    background-color: #202124;
 }
 
 .option h3 {
     margin-top: 0;
-    color: #444;
+    color: white;
 }
 
 .option-hint {
