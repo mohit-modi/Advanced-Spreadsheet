@@ -34,13 +34,35 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
     // Track the current search position
     let (current_match, set_current_match) = create_signal(None::<String>);
     
-    // Toggle dialog
-    let toggle_dialog = move |_| {
-        set_show_dialog.update(|v| *v = !*v);
-        if !show_dialog.get() {
-            // Reset search when closing
-            set_current_match.set(None);
-        }
+    // Create a shared toggle function
+    let toggle = {
+        let sheet_model_for_toggle = sheet_model.clone();
+        
+        Rc::new(move || {
+            set_show_dialog.update(|v| {
+                if *v {
+                    // Closing the dialog
+                    sheet_model_for_toggle.clear_found_cell(); // Clear highlighting
+                }
+                *v = !*v
+            });
+            
+            if !show_dialog.get() {
+                // Reset search when closing
+                set_current_match.set(None);
+            }
+        })
+    };
+    
+    // Create separate closures for each button that use the shared function
+    let toggle_button_click = {
+        let toggle_fn = toggle.clone();
+        move |_| toggle_fn()
+    };
+    
+    let close_button_click = {
+        let toggle_fn = toggle.clone();
+        move |_| toggle_fn()
     };
     
     // Create a function to get current options
@@ -54,7 +76,7 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
     
     // Create a reference-counted closure that can be shared
     let find_next_fn = {
-        let find_model = sheet_model.clone();
+        let find_model = sheet_model.clone(); // Clone before using
         let search_text_signal = find_text.clone();
         let current_match_signal = current_match.clone();
         let set_current_match_signal = set_current_match.clone();
@@ -72,16 +94,26 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
             
             if let Some(cell_ref) = find_model.find_next(&search_text, &options) {
                 log!("Found match in cell: {}", cell_ref);
+                
+                // First scroll to make cell visible, then select it
+                find_model.scroll_to_cell_gui(&cell_ref);
                 find_model.select_cell(&cell_ref);
+                
+                // Add a special class to highlight the found cell (see CSS below)
+                find_model.set_found_cell(&cell_ref);
+                
                 set_current_match_signal.set(Some(cell_ref.clone()));
                 find_model.status_message().set(format!("Found match in cell {}", cell_ref));
             } else if current_match_signal.get().is_some() {
                 // Reset search if we've found something before
                 log!("No more matches, restarting search");
+                find_model.clear_found_cell(); // Clear highlighting when restarting search
                 set_current_match_signal.set(None);
                 if let Some(cell_ref) = find_model.find_next(&search_text, &options) {
                     log!("Found match in cell: {}", cell_ref);
+                    find_model.scroll_to_cell_gui(&cell_ref);
                     find_model.select_cell(&cell_ref);
+                    find_model.set_found_cell(&cell_ref);
                     set_current_match_signal.set(Some(cell_ref.clone()));
                     find_model.status_message().set(format!("Found match in cell {}", cell_ref));
                 } else {
@@ -153,8 +185,8 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
         }
     };
     
-    // Add keyboard shortcuts
-    let window_events = window_event_listener(ev::keydown, move |e: web_sys::KeyboardEvent| {
+    // Fix the window_events warning by prefixing with underscore
+    let _window_events = window_event_listener(ev::keydown, move |e: web_sys::KeyboardEvent| {
         if e.ctrl_key() && e.key() == "f" {
             e.prevent_default();
             set_show_dialog.set(true);
@@ -168,13 +200,13 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
         <button 
             class="find-button toolbar-button"
             title="Find and Replace (Ctrl+F)"
-            on:click=toggle_dialog
+            on:click=toggle_button_click  // Use the new closure
         >
             "Find"
         </button>
     };
     
-    // Dialog view
+    // Dialog view with updated close button
     let dialog = view! {
         <div class="find-dialog" class:visible=move || show_dialog.get()>
             <div class="find-dialog-content">
@@ -240,7 +272,7 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
                     </div>
                 </div>
                 
-                <button class="close-button" on:click=toggle_dialog>
+                <button class="close-button" on:click=close_button_click>  // Use the new closure
                     "Close"
                 </button>
             </div>

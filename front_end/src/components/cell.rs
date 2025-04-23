@@ -42,18 +42,31 @@ pub fn Cell(
         }
     };
     
-    // Clone cell_ref for the memo closure
+    // Clone everything needed before using in closures
     let cell_ref_for_memo = cell_ref.clone();
-    let model_for_memo = sheet_model.clone();
+    let sheet_model_for_memo = sheet_model.clone();
     
     // Track if this cell is selected
     let selected_cell = create_memo(move |_| {
-        model_for_memo.selected_cell().get()
+        sheet_model_for_memo.selected_cell().get()
             .map_or(false, |sc| sc == cell_ref_for_memo)
     });
     
+    // Create new clones for found cell check
+    let cell_ref_for_found = cell_ref.clone();
+    let sheet_model_for_found = sheet_model.clone();
+    
+    // Check if this cell is the found cell from search
+    let is_found_cell = create_memo(move |_| {
+        sheet_model_for_found.is_found_cell(&cell_ref_for_found)
+    });
+    
+    // Create new clones for click handler
+    let cell_ref_for_click = cell_ref.clone();
+    let sheet_model_for_click = sheet_model.clone();
+    
     let on_click = move |_| {
-        sheet_model.select_cell(&cell_ref);
+        sheet_model_for_click.select_cell(&cell_ref_for_click);
     };
     
     view! {
@@ -63,6 +76,7 @@ pub fn Cell(
             class:has-formula={has_formula}
             class:validation-error={is_validation_error}
             class:cell-string={is_string_value}
+            class:found-match={move || is_found_cell.get()}
             on:click=on_click
             title={move || {
                 if is_validation_error {

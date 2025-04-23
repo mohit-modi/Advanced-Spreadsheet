@@ -29,6 +29,7 @@ pub struct SheetModel {
     status_message: RwSignal<String>,
     view_row: RwSignal<usize>,
     view_col: RwSignal<usize>,
+    found_cell: RwSignal<Option<String>>, // Add this field
     rows: usize,
     cols: usize,
     parser: Rc<RefCell<spreadsheet_backend::parser::Parser>>,
@@ -47,6 +48,7 @@ impl SheetModel {
             status_message: create_rw_signal("Ready".to_string()),
             view_row: create_rw_signal(0),
             view_col: create_rw_signal(0),
+            found_cell: create_rw_signal(None),  // Initialize the field
             rows,
             cols,
             parser: Rc::new(RefCell::new(parser)),
@@ -70,6 +72,7 @@ impl SheetModel {
             parser: Rc::new(RefCell::new(parser)),
             last_execution_time: create_rw_signal(0.0),
             sheet_version: create_rw_signal(0),
+            found_cell: create_rw_signal(None),
         }
     }
 
@@ -545,8 +548,8 @@ impl SheetModel {
         
         // Determine starting position for search
         let (start_row, start_col) = if let Some(cell_ref) = &current_cell {
-            if let Some((r, c)) = Sheet::parse_cell_ref(cell_ref) {
-                (r, c + 1) // Start from next cell
+            if let Some((r, c)) = self.parse_cell_reference(cell_ref) {
+                (r as usize, c as usize + 1) // Start from next cell
             } else {
                 (0, 0)
             }
@@ -560,7 +563,8 @@ impl SheetModel {
             for c in col_start..self.cols {
                 if let Some(cell) = sheet.get_cell(r, c) {
                     if self.cell_matches(cell, search_text, options) {
-                        return Some(format!("{}{}", Self::column_to_letter(c), r + 1));
+                        let cell_ref = format!("{}{}", Self::column_to_letter(c), r + 1);
+                        return Some(cell_ref);
                     }
                 }
             }
@@ -573,7 +577,8 @@ impl SheetModel {
                 for c in 0..col_limit {
                     if let Some(cell) = sheet.get_cell(r, c) {
                         if self.cell_matches(cell, search_text, options) {
-                            return Some(format!("{}{}", Self::column_to_letter(c), r + 1));
+                            let cell_ref = format!("{}{}", Self::column_to_letter(c), r + 1);
+                            return Some(cell_ref);
                         }
                     }
                 }
@@ -621,9 +626,17 @@ impl SheetModel {
     
     // Replace current selected cell value with new text
     pub fn replace_current(&self, cell_ref: &str, replace_text: &str) {
-        // Format command to update the cell
-        let command = format!("{}={}", cell_ref, replace_text);
-        self.execute_command(&command);
+        // Format command to update the cell with quotes if it's a string
+        let formatted_text = if replace_text.parse::<f64>().is_err() && 
+                               !replace_text.starts_with('=') {
+            format!("{}=\"{}\"", cell_ref, replace_text)
+        } else {
+            format!("{}={}", cell_ref, replace_text)
+        };
+        
+        // Execute the command and mark sheet as changed
+        self.execute_command(&formatted_text);
+        self.mark_sheet_changed();
     }
     
     // Replace all occurrences of search_text with replace_text
@@ -661,6 +674,20 @@ impl SheetModel {
         }
         
         count
+    }
+
+    pub fn set_found_cell(&self, cell_ref: &str) {
+        self.found_cell.set(Some(cell_ref.to_string()));
+        self.mark_sheet_changed();
+    }
+    
+    pub fn clear_found_cell(&self) {
+        self.found_cell.set(None);
+        self.mark_sheet_changed();
+    }
+    
+    pub fn is_found_cell(&self, cell_ref: &str) -> bool {
+        self.found_cell.get().as_ref().map_or(false, |c| c == cell_ref)
     }
 }
 
