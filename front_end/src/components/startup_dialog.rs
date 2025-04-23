@@ -19,6 +19,10 @@ pub fn StartupDialog(
     
     let file_input_ref = create_node_ref::<html::Input>();
     
+    // Add string signals to hold the raw input values
+    let (rows_input, set_rows_input) = create_signal("10".to_string());
+    let (cols_input, set_cols_input) = create_signal("10".to_string());
+    
     let handle_file_change = move |_| {
         if let Some(input) = file_input_ref.get() {
             if let Some(files) = input.files() {
@@ -128,16 +132,21 @@ pub fn StartupDialog(
                                 <div class="input-group">
                                     <label for="rows">"Rows:"</label>
                                     <input 
-                                        type="number" 
+                                        type="text" 
                                         id="rows"
-                                        min="1"
-                                        max="999" // Set maximum to match backend limit
-                                        value=rows.get().to_string()
                                         on:input=move |ev| {
-                                            let val = event_target_value(&ev).parse::<usize>().unwrap_or(10);
-                                            // Enforce the row limit
-                                            let val = val.max(1).min(999);
-                                            set_rows.set(val);
+                                            // Just store the raw input as a string
+                                            set_rows_input.set(event_target_value(&ev));
+                                        }
+                                        prop:value={rows_input.get()}
+                                        on:blur=move |_| {
+                                            // Parse and validate on blur (when focus leaves the input)
+                                            let parsed = rows_input.get().parse::<usize>().unwrap_or(10);
+                                            let clamped = parsed.max(1).min(999);
+                                            
+                                            // Update both the display value and the actual row count
+                                            set_rows_input.set(clamped.to_string());
+                                            set_rows.set(clamped);
                                         }
                                     />
                                     <span class="limit-hint">"(1-999)"</span>
@@ -145,23 +154,38 @@ pub fn StartupDialog(
                                 <div class="input-group">
                                     <label for="cols">"Columns:"</label>
                                     <input 
-                                        type="number" 
+                                        type="text" 
                                         id="cols"
-                                        min="1" 
-                                        max="18278" // Set maximum to match backend limit
-                                        value=cols.get().to_string()
                                         on:input=move |ev| {
-                                            let val = event_target_value(&ev).parse::<usize>().unwrap_or(10);
-                                            // Enforce the column limit
-                                            let val = val.max(1).min(18278);
-                                            set_cols.set(val);
+                                            // Just store the raw input as a string
+                                            set_cols_input.set(event_target_value(&ev));
+                                        }
+                                        prop:value={cols_input.get()}
+                                        on:blur=move |_| {
+                                            // Parse and validate on blur (when focus leaves the input)
+                                            let parsed = cols_input.get().parse::<usize>().unwrap_or(10);
+                                            let clamped = parsed.max(1).min(18278);
+                                            
+                                            // Update both the display value and the actual column count
+                                            set_cols_input.set(clamped.to_string());
+                                            set_cols.set(clamped);
                                         }
                                     />
                                     <span class="limit-hint">"(1-18278)"</span>
                                 </div>
                                 <button 
                                     class="primary-button"
-                                    on:click=create_with_dimensions
+                                    on:click=move |ev| {
+                                        // Final validation before creating the spreadsheet
+                                        let r = rows_input.get().parse::<usize>().unwrap_or(10).max(1).min(999);
+                                        let c = cols_input.get().parse::<usize>().unwrap_or(10).max(1).min(18278);
+                                        
+                                        // Update the actual dimension values
+                                        set_rows.set(r);
+                                        set_cols.set(c);
+                                        
+                                        create_with_dimensions(ev);  // Pass the event object
+                                    }
                                 >
                                     "Create Spreadsheet"
                                 </button>
