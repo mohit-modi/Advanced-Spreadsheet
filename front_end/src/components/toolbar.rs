@@ -13,6 +13,12 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
     let right_model = sheet_model.clone();
     let goto_model = sheet_model.clone();
     
+    // Create separate clones for undo/redo actions and disabled properties
+    let undo_click_model = sheet_model.clone();
+    let undo_disabled_model = sheet_model.clone();
+    let redo_click_model = sheet_model.clone();
+    let redo_disabled_model = sheet_model.clone();
+    
     // Create a signal for the cell navigation input
     let (cell_input, set_cell_input) = create_signal("".to_string());
     
@@ -30,6 +36,28 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
     
     view! {
         <div class="toolbar">
+            <button class="button" 
+                on:click=move |_| {
+                    log!("UNDO button clicked!");
+                    undo_click_model.undo();
+                }
+                prop:disabled={move || !undo_disabled_model.can_undo()}
+                title="Undo (Ctrl+Z)"
+            >
+                "↩ Undo"
+            </button>
+            
+            <button class="button" 
+                on:click=move |_| {
+                    log!("REDO button clicked!");
+                    redo_click_model.redo();
+                }
+                prop:disabled={move || !redo_disabled_model.can_redo()}
+                title="Redo (Ctrl+Y)"
+            >
+                "↪ Redo"
+            </button>
+
             <button class="button" 
                 on:click=move |_| {
                     log!("UP button clicked!");

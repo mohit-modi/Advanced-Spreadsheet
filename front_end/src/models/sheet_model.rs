@@ -36,9 +36,28 @@ pub struct SheetModel {
     parser: Rc<RefCell<spreadsheet_backend::parser::Parser>>,
     last_execution_time: RwSignal<f64>,
     sheet_version: RwSignal<u64>,
+    undo_stack: RwSignal<Vec<Sheet>>,    // Previous versions for undo
+    redo_stack: RwSignal<Vec<Sheet>>,    // Future versions for redo
+    max_history_size: usize,             // Limit history to 15 versions
 }
 
 impl SheetModel {
+    fn save_state_for_undo(&self) {
+        let current_sheet = self.sheet.borrow().clone();
+        
+        self.undo_stack.update(|stack| {
+            stack.push(current_sheet);
+            
+            // Trim history if it exceeds max size
+            if stack.len() > self.max_history_size {
+                stack.remove(0);  // Remove oldest entry
+            }
+        });
+        
+        // Clear redo stack when a new action occurs
+        self.redo_stack.update(|stack| stack.clear());
+    }
+
     pub fn new(rows: usize, cols: usize) -> Self {
         let sheet = create_sheet(rows, cols).expect("Failed to create sheet");
         let parser = init_parser(rows, cols);
@@ -56,6 +75,9 @@ impl SheetModel {
             parser: Rc::new(RefCell::new(parser)),
             last_execution_time: create_rw_signal(0.0),
             sheet_version: create_rw_signal(0),
+            undo_stack: create_rw_signal(Vec::new()),
+            redo_stack: create_rw_signal(Vec::new()),
+            max_history_size: 15, // Default to 15 history states
         }
     }
 
@@ -76,6 +98,9 @@ impl SheetModel {
             parser: Rc::new(RefCell::new(parser)),
             last_execution_time: create_rw_signal(0.0),
             sheet_version: create_rw_signal(0),
+            undo_stack: create_rw_signal(Vec::new()),
+            redo_stack: create_rw_signal(Vec::new()),
+            max_history_size: 15, // Default to 15 history states
         }
     }
 
@@ -86,7 +111,8 @@ impl SheetModel {
     
     pub fn execute_command(&self, command: &str) {
         log!("Executing command: {}", command);
-        
+
+        self.save_state_for_undo();
         // Use web-based timing
         let start_time = now_ms();
         
@@ -699,6 +725,65 @@ impl SheetModel {
     
     pub fn is_dialog_open(&self) -> bool {
         self.dialog_open.get()
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo_stack.get().is_empty()
+    }
+    
+    pub fn can_redo(&self) -> bool {
+        !self.redo_stack.get().is_empty()
+    }
+    
+    pub fn undo(&self) {
+        if self.undo_stack.get().is_empty() {
+            return;
+        }
+        
+        // Save current state to redo stack
+        let current_sheet = self.sheet.borrow().clone();
+        self.redo_stack.update(|stack| stack.push(current_sheet));
+        
+        // Get a mutable copy of the undo stack
+        let mut undo_stack = self.undo_stack.get();
+        
+        // Pop the last element (previous sheet state)
+        if let Some(previous_sheet) = undo_stack.pop() {
+            // Update the stack signal
+            self.undo_stack.set(undo_stack);
+            
+            // Apply the previous state
+            *self.sheet.borrow_mut() = previous_sheet;
+            self.mark_sheet_changed();
+        }
+    }
+    
+    pub fn redo(&self) {
+        if self.redo_stack.get().is_empty() {
+            return;
+        }
+        
+        // Save current state to undo stack
+        let current_sheet = self.sheet.borrow().clone();
+        self.undo_stack.update(|stack| {
+            stack.push(current_sheet);
+            if stack.len() > self.max_history_size {
+                stack.remove(0);
+            }
+        });
+        
+        // Get a mutable copy of the redo stack
+        let mut redo_stack = self.redo_stack.get();
+        
+        // Pop the last element (next sheet state)
+        if let Some(next_sheet) = redo_stack.pop() {
+            // Update the stack signal
+            self.redo_stack.set(redo_stack);
+            
+            // Apply the next state
+            *self.sheet.borrow_mut() = next_sheet;
+            self.mark_sheet_changed();
+        }
     }
 
     // New method to get data from a range

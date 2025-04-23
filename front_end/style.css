@@ -949,3 +949,14 @@ h1 {
   opacity: 1;
   transition-delay: 0s;
 }
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--button-bg);
+  color: var(--button-text);
+}
+
+.toolbar button:disabled:hover {
+  background-color: var(--button-bg);
+}
