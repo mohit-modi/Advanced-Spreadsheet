@@ -700,6 +700,53 @@ impl SheetModel {
     pub fn is_dialog_open(&self) -> bool {
         self.dialog_open.get()
     }
+
+    // New method to get data from a range
+    pub fn get_range_data(&self, start_cell: &str, end_cell: &str) -> Vec<String> {
+        let mut result = Vec::new();
+        
+        // Parse cell references
+        if let (Some((start_row, start_col)), Some((end_row, end_col))) = 
+            (self.parse_cell_reference(start_cell), self.parse_cell_reference(end_cell)) {
+            
+            // Convert to usize for indexing
+            let start_row = start_row as usize;
+            let start_col = start_col as usize;
+            let end_row = end_row as usize;
+            let end_col = end_col as usize;
+            
+            // Ensure start coordinates are not greater than end coordinates
+            let row_min = start_row.min(end_row);
+            let row_max = start_row.max(end_row);
+            let col_min = start_col.min(end_col);
+            let col_max = start_col.max(end_col);
+            
+            // Get immutable reference to the sheet
+            let sheet = self.sheet.borrow();
+            
+            // Iterate through the range and collect cell values
+            for row in row_min..=row_max {
+                for col in col_min..=col_max {
+                    if let Some(cell) = sheet.get_cell(row, col) {
+                        if cell.is_valid_value {
+                            // Convert cell value to string
+                            let value_str = match &cell.value {
+                                spreadsheet_backend::cell::CellValue::Integer(i) => i.to_string(),
+                                spreadsheet_backend::cell::CellValue::Float(f) => f.to_string(),
+                                spreadsheet_backend::cell::CellValue::String(s) => s.clone(),
+                            };
+                            result.push(value_str);
+                        } else {
+                            // Invalid cell values are represented as empty strings
+                            result.push(String::new());
+                        }
+                    }
+                }
+            }
+        }
+        
+        result
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

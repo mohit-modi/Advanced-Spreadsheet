@@ -1,7 +1,8 @@
 use leptos::*;
 use crate::models::SheetModel;
 use leptos::logging::log;
-use crate::components::find_replace::FindReplace; // Add this import
+use crate::components::find_replace::FindReplace;
+use crate::components::graph::GraphDialog; // Add this import
 
 #[component]
 pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
@@ -76,6 +77,7 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
             </div>
 
             <FindReplace sheet_model={sheet_model.clone()} />
+            <GraphDialog sheet_model={sheet_model.clone()} /> 
             
         </div>
     }

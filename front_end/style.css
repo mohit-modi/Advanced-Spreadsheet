@@ -796,3 +796,156 @@ h1 {
   margin-top: 12px;
   padding: 8px !important;
 }
+
+/* Graph Dialog */
+.graph-dialog {
+  background-color: var(--bg-color);
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 700px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  position: relative;
+}
+
+.graph-dialog h2 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: var(--heading-color);
+}
+
+.graph-dialog .input-row {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.graph-dialog label {
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: var(--text-color);
+}
+
+.graph-dialog input[type="text"] {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: var(--input-bg);
+  color: var(--text-color);
+}
+
+.graph-type-selector {
+  margin-bottom: 16px;
+}
+
+.graph-type-options {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.graph-type-button {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.graph-type-button:hover {
+  background-color: var(--hover-color);
+}
+
+.graph-type-button.selected {
+  background-color: var(--selected-cell-border);
+  color: white;
+  border-color: var(--selected-cell-border);
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+
+.primary-button {
+  background-color: var(--selected-cell-border);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cancel-button {
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  border: 1px solid var(--border-color);
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.graph-result {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.graph-container {
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+}
+
+/* SVG Graph Styling */
+.graph-title {
+  fill: var(--text-color);
+  font-family: sans-serif;
+  font-weight: 500;
+}
+
+.graph-label {
+  fill: var(--text-color);
+  font-family: sans-serif;
+  font-size: 12px;
+}
+
+.graph-error {
+  fill: #e34c4c;
+  font-family: sans-serif;
+}
+
+/* Add this to your style.css file */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  visibility: hidden;
+  opacity: 0;
+  transition: visibility 0s linear 0.25s, opacity 0.25s;
+}
+
+.modal-overlay.visible {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}

@@ -77,54 +77,52 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
     
     // Global key event listener to focus on command box when cell is selected
     let on_window_keydown = move |e: web_sys::KeyboardEvent| {
-        // Skip if find/replace dialog is open
+        // Skip if ANY dialog is open
         if sheet_model_for_keydown.is_dialog_open() {
             return; // Don't interfere with dialog input
         }
         
-        // Only handle keys when a cell is selected
-        if selected_cell_for_keydown.get().is_some() {
-            // Handle arrow keys for cell navigation
-            match e.key().as_str() {
-                "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" => {
-                    // Prevent default scrolling behavior
-                    e.prevent_default();
-                    
-                    // Navigate to adjacent cell based on arrow key
-                    let direction = match e.key().as_str() {
-                        "ArrowUp" => "up",
-                        "ArrowDown" => "down",
-                        "ArrowLeft" => "left",
-                        "ArrowRight" => "right",
-                        _ => unreachable!(),
-                    };
-                    
-                    // Use the sheet model to navigate
-                    sheet_model_for_keydown.navigate_selected_cell(direction);
-                    return;
-                },
-                _ => {}
-            }
+        // More robust check for focused input elements
+        let active_tag = document_active_element_tag();
+        if active_tag == "INPUT" || active_tag == "TEXTAREA" || active_tag == "SELECT" {
+            return; // Let normal input handling work
+        }
+        
+        // Handle arrow keys for cell navigation
+        match e.key().as_str() {
+            "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" => {
+                // Prevent default scrolling behavior
+                e.prevent_default();
                 
-            // Don't interfere with normal input handling if we're already focused
-            if document_active_element_tag() == "INPUT" {
-                return; // Let normal input handling work
-            }
+                // Navigate to adjacent cell based on arrow key
+                let direction = match e.key().as_str() {
+                    "ArrowUp" => "up",
+                    "ArrowDown" => "down",
+                    "ArrowLeft" => "left",
+                    "ArrowRight" => "right",
+                    _ => unreachable!(),
+                };
                 
-            // Handle regular keys
-            if e.key().len() == 1 || e.key() == "Backspace" || e.key() == "Delete" {
-                // Focus the input element
-                if let Some(input) = input_ref.get() {
-                    let _ = input.focus();
-                    
-                    // For the first keystroke, we need to set the value manually
-                    // since the focus happens after the keystroke
-                    if e.key().len() == 1 {
-                        // Manually append the key to avoid losing the first character
-                        let current = command_for_keydown.get();
-                        set_command.set(format!("{}{}", current, e.key()));
-                        e.prevent_default(); // Prevent double character
-                    }
+                // Use the sheet model to navigate
+                sheet_model_for_keydown.navigate_selected_cell(direction);
+                return;
+            },
+            _ => {}
+        }
+            
+        // Handle regular keys
+        if e.key().len() == 1 || e.key() == "Backspace" || e.key() == "Delete" {
+            // Focus the input element
+            if let Some(input) = input_ref.get() {
+                let _ = input.focus();
+                
+                // For the first keystroke, we need to set the value manually
+                // since the focus happens after the keystroke
+                if e.key().len() == 1 {
+                    // Manually append the key to avoid losing the first character
+                    let current = command_for_keydown.get();
+                    set_command.set(format!("{}{}", current, e.key()));
+                    e.prevent_default(); // Prevent double character
                 }
             }
         }
