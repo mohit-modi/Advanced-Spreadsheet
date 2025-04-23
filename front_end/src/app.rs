@@ -148,20 +148,7 @@ pub fn App() -> impl IntoView {
                 <div class="container">
                     <h1>"Spreadsheet"</h1>
                      
-                    <button 
-                        class="export-csv-button" 
-                        on:click=move |_| {
-                            log!("Export CSV button clicked!");
-                            // Get a model instance to call export
-                            if let Some(sheet_instance) = sheet.get() {
-                                let shared_model = SheetModel::from_sheet(sheet_instance);
-                                shared_model.export_sheet();
-                            }
-                        }
-                        title="Export spreadsheet as CSV"
-                    >
-                        "EXPORT CSV"
-                    </button>
+                    
                     <HelpMenu />
 
                     <button 
@@ -183,7 +170,19 @@ pub fn App() -> impl IntoView {
                             <FormulaBar sheet_model=shared_model.clone() />
                             <StatusBox sheet_model=shared_model.clone() />
                             <Toolbar sheet_model=shared_model.clone() />
-                            <Grid sheet_model=shared_model />
+                            <Grid sheet_model=shared_model.clone() />
+
+                            <button 
+                                class="export-csv-button" 
+                                on:click=move |_| {
+                                    log!("Export CSV button clicked!");
+                                    shared_model.export_sheet();
+                                    
+                                }
+                                title="Export spreadsheet as CSV"
+                            >
+                                "EXPORT CSV"
+                            </button>
                         }
                     }}
                 </div>
