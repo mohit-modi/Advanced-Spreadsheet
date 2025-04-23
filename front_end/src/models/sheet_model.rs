@@ -53,6 +53,24 @@ impl SheetModel {
         }
     }
 
+    pub fn from_sheet(sheet: Sheet) -> Self {
+        let (rows, cols) = sheet.get_dimensions();
+        let parser = init_parser(rows, cols);
+        
+        SheetModel {
+            sheet: Rc::new(RefCell::new(sheet)),
+            selected_cell: create_rw_signal(None),
+            status_message: create_rw_signal("Ready".to_string()),
+            view_row: create_rw_signal(0),
+            view_col: create_rw_signal(0),
+            rows,
+            cols,
+            parser: Rc::new(RefCell::new(parser)),
+            last_execution_time: create_rw_signal(0.0),
+            sheet_version: create_rw_signal(0),
+        }
+    }
+
     fn mark_sheet_changed(&self) {
         log!("Sheet changed - updating version");
         self.sheet_version.update(|v| *v += 1);

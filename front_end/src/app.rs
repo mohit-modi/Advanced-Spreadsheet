@@ -2,6 +2,8 @@
 // It sets up the Leptos framework and the main rendering loop.
 
 use leptos::*;
+use spreadsheet_backend::{Sheet, Cell};
+use crate::components::StartupDialog;
 use crate::components::grid::Grid;
 use crate::components::toolbar::Toolbar;
 use crate::components::command_box::CommandBox;
@@ -13,8 +15,61 @@ use leptos::logging::log;
 
 #[component]
 pub fn App() -> impl IntoView {
-    let sheet_model = SheetModel::new(100, 26); // 100 rows, 26 columns (A-Z)
-    log!("App initializing with new sheet model");
+    // State to control whether to show the startup dialog
+    let (show_startup, set_show_startup) = create_signal(true);
+    
+    // Create a signal for the spreadsheet data
+    let (sheet, set_sheet) = create_signal(None::<Sheet>);
+    
+    // Handle creating an empty spreadsheet
+    let handle_create_empty = move |(rows, cols): (usize, usize)| {
+        // Sheet::new returns Option<Sheet>, so we need to handle that
+        if let Some(new_sheet) = Sheet::new(rows, cols) {
+            set_sheet.set(Some(new_sheet));
+            set_show_startup.set(false);
+        } else {
+            log!("Failed to create sheet with dimensions {}x{}", rows, cols);
+        }
+    };
+
+    // Handle importing a CSV
+    let handle_import_csv = move |data: Vec<Vec<String>>| {
+        if data.is_empty() {
+            return;
+        }
+        
+        let rows = data.len();
+        let cols = data.iter().map(|row| row.len()).max().unwrap_or(0);
+        
+        // Create a new sheet with the dimensions from the CSV
+        if let Some(mut new_sheet) = Sheet::new(rows, cols) {
+            // Fill the sheet with the CSV data
+            for (r, row) in data.iter().enumerate() {
+                for (c, value) in row.iter().enumerate() {
+                    // Cell::new requires row and column indices, not just the value
+                    let mut cell = Cell::new(r as i32, c as i32);
+                    
+                    // Set the cell value based on your Cell API
+                    // This depends on how your Cell struct works
+                    // For example, it might be something like:
+                    if let Some(target_cell) = new_sheet.get_cell_mut(r, c) {
+                        // Update the value of the existing cell
+                        target_cell.value = if let Ok(int_val) = value.parse::<i32>() {
+                            spreadsheet_backend::cell::CellValue::Integer(int_val)
+                        } else if let Ok(float_val) = value.parse::<f64>() {
+                            spreadsheet_backend::cell::CellValue::Float(float_val)
+                        } else {
+                            // Handle other cases - default to 0
+                            spreadsheet_backend::cell::CellValue::Integer(0)
+                        };
+                    }
+                }
+            }
+            
+            set_sheet.set(Some(new_sheet));
+            set_show_startup.set(false);
+        }
+    };
     
     // Theme state
     let (theme, set_theme) = create_signal("light".to_string());
@@ -78,24 +133,46 @@ pub fn App() -> impl IntoView {
     };
     
     view! {
-        <div class="container">
-            <h1>"Spreadsheet"</h1>
-             
-            <HelpMenu />
-
-            <button 
-                class="theme-toggle" 
-                on:click=toggle_theme 
-                title="Toggle light/dark mode"
-            >
-                {move || if theme.get() == "dark" { "☀️" } else { "🌙" }}
-            </button>
+        <div class="app-container">
+            // Show the startup dialog only when needed
+            {move || show_startup.get().then(|| view! {
+                <StartupDialog
+                    on_create_empty=Callback::from(handle_create_empty)
+                    on_import_csv=Callback::from(handle_import_csv)
+                />
+            })}
             
-            <CommandBox sheet_model=sheet_model.clone() />
-            <FormulaBar sheet_model=sheet_model.clone() />
-            <StatusBox sheet_model=sheet_model.clone() />
-            <Toolbar sheet_model=sheet_model.clone() />
-            <Grid sheet_model=sheet_model.clone() />
+            // Only show the spreadsheet when the startup dialog is dismissed
+            {move || (!show_startup.get() && sheet.get().is_some()).then(|| view! {
+                <div class="container">
+                    <h1>"Spreadsheet"</h1>
+                     
+                    <HelpMenu />
+
+                    <button 
+                        class="theme-toggle" 
+                        on:click=toggle_theme 
+                        title="Toggle light/dark mode"
+                    >
+                        {move || if theme.get() == "dark" { "☀️" } else { "🌙" }}
+                    </button>
+                    
+                    // Create a single SheetModel that uses the dimensions from the user's sheet
+                    {move || {
+                        let sheet_instance = sheet.get().unwrap();
+                        let (rows, cols) = sheet_instance.get_dimensions();
+                        let shared_model = SheetModel::from_sheet(sheet_instance);
+                        
+                        view! {
+                            <CommandBox sheet_model=shared_model.clone() />
+                            <FormulaBar sheet_model=shared_model.clone() />
+                            <StatusBox sheet_model=shared_model.clone() />
+                            <Toolbar sheet_model=shared_model.clone() />
+                            <Grid sheet_model=shared_model />
+                        }
+                    }}
+                </div>
+            })}
         </div>
     }
 }
