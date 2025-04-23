@@ -98,6 +98,7 @@ pub fn reevaluate_cell(sheet: &mut Sheet, row: usize, col: usize) {
                 0 => evaluate_assignment(sheet, &formula_str, true),
                 1 => evaluate_arithmetic(sheet, &formula_str, true),
                 2 => evaluate_function(sheet, &formula_str, true),
+                3 => evaluate_string_assignment(sheet, &formula_str, true), // Add string type
                 _ => false,
             };
         }
@@ -246,6 +247,75 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
     true
 }
 
+// Add a new function to evaluate string assignments
+pub fn evaluate_string_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
+    // Split at equals sign
+    let parts: Vec<&str> = cell_ref.split('=').collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    
+    let target_cell = parts[0].trim();
+    let expr = parts[1].trim();
+    
+    // Get target cell coordinates
+    let (row, col) = match Sheet::parse_cell_ref(target_cell) {
+        Some((r, c)) => (r, c),
+        None => return false,
+    };
+    
+    // Handle formula validation and cleanup
+    if !is_recalculate {
+        if !is_valid_formula(sheet, row, col, expr, 3) { // Use formula type 3 for strings
+            return false;
+        }
+        
+        // Clean up previous formula if exists
+        cleanup_old_formula(sheet, row, col);
+    }
+    
+    // Extract string content from quotes
+    let string_value = if expr.starts_with('"') && expr.ends_with('"') || 
+                         expr.starts_with('\'') && expr.ends_with('\'') {
+        expr[1..expr.len()-1].to_string()
+    } else {
+        // Not a valid string literal
+        return false;
+    };
+    
+    // Store the string value and check validation rules
+    if let Some(target) = sheet.get_cell_mut(row, col) {
+        // Create the string value
+        let new_value = CellValue::String(string_value);
+        
+        // Check if the value passes validation
+        let is_valid = target.validate_value(&new_value);
+        
+        // Update cell metadata
+        if !is_recalculate {
+            target.has_formula = true;
+            target.formula = Some(cell_ref.to_string());
+            target.formula_type = 3; // New formula type for strings
+        }
+        
+        // Set the value
+        target.value = new_value;
+        target.is_valid_value = true;
+        target.is_invalid_due_to_validation = !is_valid;
+    }
+    
+    if !is_recalculate {
+        update_cell_children(sheet, row, col);
+    }
+    
+    true
+}
+
+// Add string concatenation function for future use
+pub fn concat_strings(a: &str, b: &str) -> String {
+    format!("{}{}", a, b)
+}
+
 // Evaluate arithmetic operations like "A1=B1+C1"
 pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool) -> bool {
     // Split at equals sign
@@ -368,6 +438,10 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
                     CellValue::Float(f) => {
                         first_value = first_sign * *f;
                         first_is_float = true;
+                    },
+                    CellValue::String(_) => {
+                        // String in arithmetic operation causes error
+                        first_valid = false;
                     }
                 }
             } else {
@@ -410,6 +484,10 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
                     CellValue::Float(f) => {
                         second_value = second_sign * *f;
                         second_is_float = true;
+                    },
+                    CellValue::String(_) => {
+                        // String in arithmetic operation causes error
+                        second_valid = false;
                     }
                 }
             } else {
@@ -636,7 +714,12 @@ pub fn evaluate_function(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bool
                             CellValue::Float(f) => {
                                 sleep_time = *f as u64;
                                 cell_value = Some(cell.value.clone());
-                            }
+                            },
+                            CellValue::String(_) => {
+                                // String in numeric context should make the result invalid
+                                cell_value = None;
+                            } 
+
                         }
                     }
                 }
@@ -750,18 +833,20 @@ pub fn min_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
     let mut min_val = f64::MAX;
     let mut all_valid = true;
     let mut any_invalid = false;
-    let mut has_float = false;
+    let has_float = false;
     let mut found_valid = false;
     
     for i in r_min..=r_max {
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    match parent.value {
-                        CellValue::Integer(val) => min_val = min_val.min(val as f64),
-                        CellValue::Float(val) => {
-                            has_float = true;
-                            min_val = min_val.min(val);
+                    match &parent.value {
+                        CellValue::Integer(val) => min_val = min_val.min(*val as f64),
+                        CellValue::Float(f) => min_val = min_val.min(*f),
+                        CellValue::String(_) => {
+                            // String in numeric context should make the result invalid
+                            all_valid = false;
+                            break;
                         }
                     }
                     found_valid = true;
@@ -849,11 +934,16 @@ pub fn max_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    match parent.value {
-                        CellValue::Integer(val) => max_val = max_val.max(val as f64),
+                    match &parent.value {
+                        CellValue::Integer(val) => max_val = max_val.max(*val as f64),
                         CellValue::Float(val) => {
                             has_float = true;
-                            max_val = max_val.max(val);
+                            max_val = max_val.max(*val);
+                        },
+                        CellValue::String(_) => {
+                            // String in range causes error
+                            all_valid = false;
+                            break;
                         }
                     }
                     found_valid = true;
@@ -939,11 +1029,16 @@ pub fn sum_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    match parent.value {
-                        CellValue::Integer(val) => sum += val as f64,
+                    match &parent.value {
+                        CellValue::Integer(val) => sum += *val as f64,
                         CellValue::Float(val) => {
                             has_float = true;
-                            sum += val;
+                            sum += *val;
+                        },
+                        CellValue::String(_) => {
+                            // String in range causes error
+                            all_valid = false;
+                            break;
                         }
                     }
                 } else {
@@ -1029,9 +1124,14 @@ pub fn avg_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: i3
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    match parent.value {
-                        CellValue::Integer(val) => sum += val as f64,
-                        CellValue::Float(val) => sum += val,
+                    match &parent.value {
+                        CellValue::Integer(val) => sum += *val as f64,
+                        CellValue::Float(val) => sum += *val,
+                        CellValue::String(_) => {
+                            // String in range causes error
+                            all_valid = false;
+                            break;
+                        }
                     }
                     count += 1;
                 } else {
@@ -1110,9 +1210,14 @@ pub fn stdev_range(sheet: &mut Sheet, r: usize, c: usize, r1: i32, c1: i32, r2: 
         for j in c_min..=c_max {
             if let Some(parent) = sheet.get_cell(i, j) {
                 if parent.is_valid_value {
-                    match parent.value {
-                        CellValue::Integer(val) => values.push(val as f64),
-                        CellValue::Float(val) => values.push(val),
+                    match &parent.value {
+                        CellValue::Integer(val) => values.push(*val as f64),
+                        CellValue::Float(val) => values.push(*val),
+                        CellValue::String(_) => {
+                            // String in range causes error
+                            all_valid = false;
+                            break;
+                        },
                     }
                 } else {
                     all_valid = false;
@@ -1192,9 +1297,13 @@ pub fn sin_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_re
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1260,9 +1369,13 @@ pub fn cos_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_re
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1328,9 +1441,13 @@ pub fn tan_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_re
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1396,9 +1513,13 @@ pub fn asin_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_r
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1472,9 +1593,13 @@ pub fn acos_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_r
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1548,9 +1673,13 @@ pub fn atan_function(sheet: &mut Sheet, r: usize, c: usize, arg_cell: &str, is_r
         // Get the value from the argument cell
         if let Some(cell) = sheet.get_cell(r1, c1) {
             if cell.is_valid_value {
-                match cell.value {
-                    CellValue::Integer(v) => value = v as f64,
-                    CellValue::Float(v) => value = v,
+                match &cell.value {
+                    CellValue::Integer(v) => value = *v as f64,
+                    CellValue::Float(v) => value = *v,
+                    CellValue::String(_) => {
+                        // String input to trig function causes error
+                        is_valid = false;
+                    }
                 }
             } else {
                 is_valid = false;
@@ -1678,6 +1807,8 @@ pub fn validate_cells(sheet: &mut Sheet, command: &str) -> bool {
         ValidationRule::Integer
     } else if validation_type == "FLOAT" {
         ValidationRule::Float
+    } else if validation_type == "STRING" {  // Add STRING validation type
+        ValidationRule::String
     } else if validation_type == "NONE" {
         ValidationRule::None
     } else if validation_type.contains("..") {

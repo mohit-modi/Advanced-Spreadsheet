@@ -54,6 +54,7 @@ impl Sheet {
 
     /// Display the current viewport of the sheet
     pub fn view(&self) {
+        // Check if output is enabled
         if !self.output_enabled {
             return;
         }
@@ -64,16 +65,15 @@ impl Sheet {
             if c >= self.cols {
                 break;
             }
+            
+            // Format column headers based on size
             if c < 26 {
-                // A to Z
                 print!("{:<10}", (b'A' + c as u8) as char);
-            } else if c < 26 * 26 + 26 {
-                // AA to ZZ
-                let first = (b'A' + (c / 26) as u8 - 1) as char;
+            } else if c < 26 + 26 * 26 {
+                let first = (b'A' + ((c - 26) / 26) as u8) as char;
                 let second = (b'A' + (c % 26) as u8) as char;
-                print!("{}{:<9}", first, second);
+                print!("{}{:<8}", first, second);
             } else {
-                // AAA to ZZZ
                 let first = (b'A' + ((c - 26 - (26 * 26)) / (26 * 26)) as u8) as char;
                 let second = (b'A' + ((c - 26) % (26 * 26) / 26) as u8) as char;
                 let third = (b'A' + (c % 26) as u8) as char;
@@ -92,15 +92,23 @@ impl Sheet {
                 if c >= self.cols {
                     break;
                 }
-                
                 let cell = &self.cells[r][c];
                 if !cell.is_valid_value || cell.is_invalid_due_to_validation {
                     print!("ERR       ");
                 } else {
                     // Display value according to type
-                    match cell.value {
+                    match &cell.value {
                         CellValue::Integer(i) => print!("{:<10}", i),
                         CellValue::Float(f) => print!("{:<10.2}", f), // Format float with 2 decimal places
+                        CellValue::String(s) => {
+                            // For strings, limit length if needed without quotes
+                            let display = if s.len() > 8 {
+                                format!("{}...", &s[0..5])
+                            } else {
+                                s.clone()
+                            };
+                            print!("{:<10}", display);
+                        }
                     }
                 }
             }

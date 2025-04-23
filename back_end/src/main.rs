@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use spreadsheet_backend::parser::{CommandType, init_parser, parse_command, add_named_range, MAX_INPUT_US, MAX_ROW, MAX_COL};
 use spreadsheet_backend::sheet::{create_sheet, view_sheet, scroll_viewport, scroll_to_cell};
-use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, validate_cells, define_named_range};
+use spreadsheet_backend::formula::{evaluate_assignment, evaluate_arithmetic, evaluate_function, validate_cells, define_named_range, evaluate_string_assignment};
 use spreadsheet_backend::utils::export_to_csv;
 
 fn main() {
@@ -160,6 +160,11 @@ fn main() {
             },
             CommandType::InvalidRange => {
                 invalid_range = true;
+            },
+            CommandType::StringAssignment => {
+                if !evaluate_string_assignment(&mut sheet, &input, false) {
+                    cycle_detected = true;
+                }
             },
         }
         

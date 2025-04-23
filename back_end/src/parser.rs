@@ -15,6 +15,7 @@ pub enum CommandType {
     Scroll,          // w,a,s,d commands
     ScrollTo,        // scroll_to command
     Assignment,      // Simple assignment (cell = value)
+    StringAssignment, // Add new command type
     Arithmetic,      // Any arithmetic operation (+,-,*,/)
     Function,        // Any function (MIN,MAX,AVG,SUM,STDEV,SLEEP,SIN,COS,TAN,ASIN,ACOS,ATAN)
     Control,         // enable/disable output
@@ -347,6 +348,23 @@ impl Parser {
         self.named_ranges.contains_key(name)
     }
 
+    // Add a method to detect string literals
+    pub fn is_string_literal(&self, s: &str) -> bool {
+        // Check if the string is enclosed in quotes (either ' or ")
+        (s.starts_with('"') && s.ends_with('"')) || 
+        (s.starts_with('\'') && s.ends_with('\''))
+    }
+    
+    // Add a method to extract the content of a string literal
+    pub fn extract_string_content(&self, s: &str) -> Option<String> {
+        if self.is_string_literal(s) {
+            // Extract the content between quotes
+            Some(s[1..s.len()-1].to_string())
+        } else {
+            None
+        }
+    }
+
     // Parse the input command
     pub fn parse_command(&mut self, input: &str) -> CommandType {
         let input = input.trim();
@@ -383,7 +401,8 @@ impl Parser {
                 // Check if target is a cell range (contains ':')
                 if target.contains(':') && self.is_valid_range(target) {
                     // Range validation - check validation type
-                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                    if validation_type == "INT" || validation_type == "FLOAT" || 
+                       validation_type == "STRING" || validation_type == "NONE" {
                         return CommandType::Validate;
                     }
                     
@@ -399,8 +418,9 @@ impl Parser {
                 }
                 // Check if target is a single cell
                 else if self.is_valid_cell(target) {
-                    // Type validation (int or float)
-                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                    // Type validation (int, float, or string)
+                    if validation_type == "INT" || validation_type == "FLOAT" || 
+                       validation_type == "STRING" || validation_type == "NONE" {
                         return CommandType::Validate;
                     }
                     
@@ -416,8 +436,9 @@ impl Parser {
                 }
                 // Check if target is a named range
                 else if self.has_named_range(target) {
-                    // Type validation (int or float)
-                    if validation_type == "INT" || validation_type == "FLOAT" || validation_type == "NONE" {
+                    // Type validation (int, float, or string)
+                    if validation_type == "INT" || validation_type == "FLOAT" || 
+                       validation_type == "STRING" || validation_type == "NONE" {
                         return CommandType::Validate;
                     }
                     
@@ -526,6 +547,11 @@ impl Parser {
             // Simple assignment
             if self.is_valid_signed_constant(expr) || self.is_valid_cell(expr) {
                 return CommandType::Assignment;
+            }
+            
+            // Check if it's a string assignment (enclosed in quotes)
+            if self.is_string_literal(expr) {
+                return CommandType::StringAssignment;
             }
         }
         

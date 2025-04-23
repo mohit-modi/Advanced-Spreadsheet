@@ -2,6 +2,7 @@
 pub enum CellValue {
     Integer(i32),
     Float(f64),
+    String(String), // Add String variant
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -9,6 +10,7 @@ pub enum ValidationRule {
     None,
     Integer,
     Float,
+    String, // Add String validation rule
     Range(f64, f64), // min, max range
 }
 
@@ -61,38 +63,60 @@ impl Cell {
 
     /// Get the cell value as f64, regardless of internal type
     pub fn value_as_f64(&self) -> f64 {
-        match self.value {
-            CellValue::Integer(i) => i as f64,
-            CellValue::Float(f) => f,
+        match &self.value {
+            CellValue::Integer(i) => *i as f64,
+            CellValue::Float(f) => *f,
+            CellValue::String(_) => 0.0, // Strings convert to 0.0
         }
     }
     
     /// Get the cell value as i32, regardless of internal type (truncates floats)
     pub fn value_as_i32(&self) -> i32 {
-        match self.value {
-            CellValue::Integer(i) => i,
-            CellValue::Float(f) => f as i32,
+        match &self.value {
+            CellValue::Integer(i) => *i,
+            CellValue::Float(f) => *f as i32,
+            CellValue::String(_) => 0, // Strings convert to 0
         }
     }
     
     /// Check if the cell value is an integer
     pub fn is_integer(&self) -> bool {
-        matches!(self.value, CellValue::Integer(_))
+        matches!(&self.value, CellValue::Integer(_))
     }
 
+    /// Check if the cell value is a string
+    pub fn is_string(&self) -> bool {
+        matches!(&self.value, CellValue::String(_))
+    }
+    
     /// Check if value passes validation rules
     pub fn validate_value(&self, value: &CellValue) -> bool {
         match &self.validation_rule {
             ValidationRule::None => true,
             ValidationRule::Integer => matches!(value, CellValue::Integer(_)),
             ValidationRule::Float => matches!(value, CellValue::Float(_)),
+            ValidationRule::String => matches!(value, CellValue::String(_)),
             ValidationRule::Range(min, max) => {
                 let val = match value {
                     CellValue::Integer(i) => *i as f64,
                     CellValue::Float(f) => *f,
+                    CellValue::String(_) => return false, // Strings can't be in numeric range
                 };
                 val >= *min && val <= *max
             }
+        }
+    }
+
+    /// Get display representation of cell value
+    pub fn display_value(&self) -> String {
+        match &self.value {
+            CellValue::Integer(i) => i.to_string(),
+            CellValue::Float(f) => {
+                // Format float with up to 6 decimal places, removing trailing zeros
+                let formatted = format!("{:.6}", f);
+                formatted.trim_end_matches('0').trim_end_matches('.').to_string()
+            },
+            CellValue::String(s) => format!("\"{}\"", s), // Display strings with quotes
         }
     }
 }

@@ -275,12 +275,33 @@ pub fn resolve_named_range_in_formula(sheet: &Sheet, expr: &str) -> String {
     expr.to_string()
 }
 
-// Update is_valid_formula to handle named ranges
+// Update is_valid_formula to handle string formulas
 pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, formula_type: i32) -> bool {
     // Check for named ranges in the expression
     let processed_expr = resolve_named_range_in_formula(sheet, expr);
     
-    // Continue with the original logic using the processed expression
+    // Special case for string literals - they can't cause cycles
+    if formula_type == 3 { // String formula type
+        if (processed_expr.starts_with('"') && processed_expr.ends_with('"')) || 
+           (processed_expr.starts_with('\'') && processed_expr.ends_with('\'')) {
+            return true; // String literals can't cause cycles
+        }
+        
+        // If it's a string formula but not a literal, extract any cell references
+        let mut r1 = 0;
+        let mut c1 = 0;
+        let mut r2 = 0;
+        let mut c2 = 0;
+        
+        extract_range(&processed_expr, &mut r1, &mut c1, &mut r2, &mut c2);
+        if r1 == -1 {
+            return true;
+        } else {
+            return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
+        }
+    }
+    
+    // Rest of the existing function...
     if formula_type == 2 {
         let mut r1 = 0;
         let mut c1 = 0;
@@ -298,6 +319,24 @@ pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, f
             extract_sleep_arg(&processed_expr[6..], &mut r1, &mut c1, &mut r2, &mut c2);
             if r1 == -1 {
                 return true;
+            } else {
+                return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
+            }
+        } else if processed_expr.starts_with("SIN(") || 
+                  processed_expr.starts_with("COS(") || 
+                  processed_expr.starts_with("TAN(") {
+            extract_trig_arg(&processed_expr[4..], &mut r1, &mut c1, &mut r2, &mut c2);
+            if r1 == -1 {
+                return true; // Numeric argument, no cycle possible
+            } else {
+                return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
+            }
+        } else if processed_expr.starts_with("ASIN(") || 
+                  processed_expr.starts_with("ACOS(") || 
+                  processed_expr.starts_with("ATAN(") {
+            extract_trig_arg(&processed_expr[5..], &mut r1, &mut c1, &mut r2, &mut c2);
+            if r1 == -1 {
+                return true; // Numeric argument, no cycle possible
             } else {
                 return !check_for_cycle(sheet, row, col, r1, c1, r2, c2, false);
             }
@@ -321,7 +360,22 @@ pub fn is_valid_formula(sheet: &mut Sheet, row: usize, col: usize, expr: &str, f
 
 // Extract parent cells from expression
 pub fn extract_parents(_sheet: &Sheet, expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32, is_range: &mut bool, formula_type: i32) {
-    if formula_type == 2 {
+    if formula_type == 3 { // String formula type
+        // For string literals, there are no parent cells
+        if (expr.starts_with('"') && expr.ends_with('"')) || 
+           (expr.starts_with('\'') && expr.ends_with('\'')) {
+            *r1 = -1;
+            *c1 = -1;
+            *r2 = -1;
+            *c2 = -1;
+            *is_range = false;
+            return;
+        }
+        
+        // For other string formulas, extract any references
+        extract_range(expr, r1, c1, r2, c2);
+        *is_range = false;
+    } else if formula_type == 2 {
         if expr.starts_with("MIN(") || expr.starts_with("MAX(") ||
            expr.starts_with("AVG(") || expr.starts_with("SUM(") {
             extract_range(&expr[4..], r1, c1, r2, c2);
