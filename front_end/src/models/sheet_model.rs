@@ -124,6 +124,12 @@ impl SheetModel {
                         status = "(cyclic dependency)".to_string();
                     }
                 },
+                CommandType::StringAssignment => {
+                    log!("Processing string assignment command");
+                    if !spreadsheet_backend::formula::evaluate_string_assignment(&mut *sheet, command, false) {
+                        status = "(cyclic dependency)".to_string();
+                    }
+                },
                 CommandType::Control => {
                     log!("Processing control command");
                     if command == "enable_output" {
@@ -138,6 +144,7 @@ impl SheetModel {
                 },
                 CommandType::Invalid => {
                     log!("Invalid command");
+                    
                     status = "(unrecognised cmd)".to_string();
                 },
                 CommandType::InvalidRange => {
@@ -329,6 +336,7 @@ impl SheetModel {
                         return match &cell.value {
                             spreadsheet_backend::cell::CellValue::Integer(i) => i.to_string(),
                             spreadsheet_backend::cell::CellValue::Float(f) => f.to_string(),
+                            spreadsheet_backend::cell::CellValue::String(s) => format!("\"{}\"", s),
                         };
                     }
                 }
@@ -491,6 +499,7 @@ impl SheetModel {
                         match &cell.value {
                             spreadsheet_backend::cell::CellValue::Integer(i) => row_values.push(i.to_string()),
                             spreadsheet_backend::cell::CellValue::Float(f) => row_values.push(f.to_string()),
+                            spreadsheet_backend::cell::CellValue::String(s) => row_values.push(format!("\"{}\"", s)),
                         }
                     } else {
                         row_values.push("ERROR".to_string());
@@ -505,6 +514,22 @@ impl SheetModel {
         }
         
         csv
+    }
+
+    // Add a method to determine if a value is a string
+    pub fn is_string_value(&self, value: &str) -> bool {
+        value.starts_with('"') && value.ends_with('"')
+    }
+    
+    // Add a method to get the proper display class for a cell
+    pub fn get_cell_type_class(&self, value: &str) -> String {
+        if value.starts_with('=') {
+            "cell-formula".to_string()
+        } else if self.is_string_value(value) {
+            "cell-string".to_string()
+        } else {
+            "cell-number".to_string()
+        }
     }
 }
 

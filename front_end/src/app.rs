@@ -59,8 +59,9 @@ pub fn App() -> impl IntoView {
                         } else if let Ok(float_val) = value.parse::<f64>() {
                             spreadsheet_backend::cell::CellValue::Float(float_val)
                         } else {
-                            // Handle other cases - default to 0
-                            spreadsheet_backend::cell::CellValue::Integer(0)
+                            // Handle as a string value
+                            // If it's quoted in the CSV, the quotes should already be handled by the CSV parser
+                            spreadsheet_backend::cell::CellValue::String(value.clone())
                         };
                     }
                 }

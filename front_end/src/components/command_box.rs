@@ -54,7 +54,7 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
     });
     
     // Clone for effect closure
-    let sheet_model_for_effect = sheet_model.clone();
+    let _sheet_model_for_effect = sheet_model.clone();
     let selected_cell_for_effect = selected_cell.clone();
     
     // Effect to focus the input when a cell is selected
@@ -140,7 +140,7 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
             return;
         }
         
-        // Format command based on cell selection state
+        // Format command based on whether a cell is selected
         let formatted_cmd = if let Some(cell_ref) = selected_cell_for_submit.get() {
             // Cell is selected - format as cell assignment
             format!("{}={}", cell_ref, cmd)
@@ -152,7 +152,7 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
         log!("Executing command: {}", formatted_cmd);
         sheet_model_for_submit.execute_command(&formatted_cmd);
         
-        // After executing the command, clear the input
+        // Clear the input after execution
         set_command.set("".to_string());
         
         // Keep focus in the input field
@@ -160,6 +160,22 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
             let _ = input.focus();
         }
     };
+    
+    // Display value for command - when showing value from a selected cell,
+    // strip quotes from string values for easier editing
+    let display_value = create_memo(move |_| {
+        let cmd = command.get();
+        
+        // If this is just viewing (not editing) a string value, strip the quotes
+        if selected_cell.get().is_some() && 
+           sheet_model.is_string_value(&cmd) && 
+           cmd.len() >= 2 {
+            // Strip the quotes for display
+            cmd[1..cmd.len()-1].to_string()
+        } else {
+            cmd
+        }
+    });
     
     view! {
         <form 
@@ -174,8 +190,9 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
                 } else {
                     "Enter command".to_string()
                 }}
-                prop:value=command
+                prop:value={move || display_value.get()}
                 on:input=move |ev| {
+                    // Just set the raw input value with no processing
                     set_command.set(event_target_value(&ev));
                 }
                 node_ref=input_ref

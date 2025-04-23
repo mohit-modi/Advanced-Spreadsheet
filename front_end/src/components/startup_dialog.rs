@@ -34,7 +34,7 @@ pub fn StartupDialog(
                     let reader_clone = reader.clone();
                     
                     // Create callbacks for the reader
-                    let onload = Closure::wrap(Box::new(move |e: ProgressEvent| {
+                    let onload = Closure::wrap(Box::new(move |_e: ProgressEvent| {
                         set_loading.set(false);
                         
                         if let Ok(result) = reader_clone.result() {
