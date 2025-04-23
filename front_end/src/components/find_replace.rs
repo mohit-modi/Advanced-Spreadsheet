@@ -1,7 +1,8 @@
 use leptos::*;
 use crate::models::SheetModel;
 use leptos::logging::log;
-use std::rc::Rc; // Add this import
+use std::rc::Rc;
+use wasm_bindgen::JsCast; // Add this import to enable dyn_into method
 
 #[derive(Clone, Debug)]
 pub struct FindOptions {
@@ -40,11 +41,16 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
         
         Rc::new(move || {
             set_show_dialog.update(|v| {
+                let new_value = !*v;
+                
+                // Update the global dialog state tracker
+                sheet_model_for_toggle.set_dialog_open(new_value);
+                
                 if *v {
                     // Closing the dialog
                     sheet_model_for_toggle.clear_found_cell(); // Clear highlighting
                 }
-                *v = !*v
+                *v = new_value
             });
             
             if !show_dialog.get() {
@@ -65,6 +71,19 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
         move |_| toggle_fn()
     };
     
+    // Add a click event listener to the backdrop that closes the dialog
+    let close_on_backdrop_click = move |ev: web_sys::MouseEvent| {
+        // Check if the click was directly on the backdrop (not on dialog content)
+        if let Some(target) = ev.target() {
+            if let Ok(element) = target.dyn_into::<web_sys::Element>() {
+                if element.class_list().contains("find-dialog") {
+                    // Only close if clicking the backdrop, not the dialog content
+                    toggle();
+                }
+            }
+        }
+    };
+
     // Create a function to get current options
     let get_options = move || -> FindOptions {
         FindOptions {
@@ -208,7 +227,7 @@ pub fn FindReplace(sheet_model: SheetModel) -> impl IntoView {
     
     // Dialog view with updated close button
     let dialog = view! {
-        <div class="find-dialog" class:visible=move || show_dialog.get()>
+        <div class="find-dialog" class:visible=move || show_dialog.get() on:click=close_on_backdrop_click>
             <div class="find-dialog-content">
                 <h3>"Find and Replace"</h3>
                 

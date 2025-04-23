@@ -29,7 +29,8 @@ pub struct SheetModel {
     status_message: RwSignal<String>,
     view_row: RwSignal<usize>,
     view_col: RwSignal<usize>,
-    found_cell: RwSignal<Option<String>>, // Add this field
+    found_cell: RwSignal<Option<String>>,
+    dialog_open: RwSignal<bool>, // New field to track dialog state
     rows: usize,
     cols: usize,
     parser: Rc<RefCell<spreadsheet_backend::parser::Parser>>,
@@ -48,7 +49,8 @@ impl SheetModel {
             status_message: create_rw_signal("Ready".to_string()),
             view_row: create_rw_signal(0),
             view_col: create_rw_signal(0),
-            found_cell: create_rw_signal(None),  // Initialize the field
+            found_cell: create_rw_signal(None),
+            dialog_open: create_rw_signal(false), // Initialize to false
             rows,
             cols,
             parser: Rc::new(RefCell::new(parser)),
@@ -67,12 +69,13 @@ impl SheetModel {
             status_message: create_rw_signal("Ready".to_string()),
             view_row: create_rw_signal(0),
             view_col: create_rw_signal(0),
+            found_cell: create_rw_signal(None),
+            dialog_open: create_rw_signal(false), // Initialize to false
             rows,
             cols,
             parser: Rc::new(RefCell::new(parser)),
             last_execution_time: create_rw_signal(0.0),
             sheet_version: create_rw_signal(0),
-            found_cell: create_rw_signal(None),
         }
     }
 
@@ -688,6 +691,14 @@ impl SheetModel {
     
     pub fn is_found_cell(&self, cell_ref: &str) -> bool {
         self.found_cell.get().as_ref().map_or(false, |c| c == cell_ref)
+    }
+
+    pub fn set_dialog_open(&self, open: bool) {
+        self.dialog_open.set(open);
+    }
+    
+    pub fn is_dialog_open(&self) -> bool {
+        self.dialog_open.get()
     }
 }
 

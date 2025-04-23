@@ -77,6 +77,11 @@ pub fn CommandBox(sheet_model: SheetModel) -> impl IntoView {
     
     // Global key event listener to focus on command box when cell is selected
     let on_window_keydown = move |e: web_sys::KeyboardEvent| {
+        // Skip if find/replace dialog is open
+        if sheet_model_for_keydown.is_dialog_open() {
+            return; // Don't interfere with dialog input
+        }
+        
         // Only handle keys when a cell is selected
         if selected_cell_for_keydown.get().is_some() {
             // Handle arrow keys for cell navigation
