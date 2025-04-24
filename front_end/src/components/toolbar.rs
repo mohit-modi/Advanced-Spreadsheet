@@ -22,6 +22,20 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
     // Create a signal for the cell navigation input
     let (cell_input, set_cell_input) = create_signal("".to_string());
     
+    // Create signals to track if the goto input is active
+    let goto_model_for_focus = goto_model.clone();
+    let goto_model_for_blur = goto_model.clone();
+    
+    // Handler for input focus event - set dialog open state
+    let on_goto_focus = move |_| {
+        goto_model_for_focus.set_dialog_open(true);
+    };
+    
+    // Handler for input blur event - reset dialog open state
+    let on_goto_blur = move |_| {
+        goto_model_for_blur.set_dialog_open(false);
+    };
+    
     // Handler for the cell navigation form submission
     let handle_goto = move |ev: ev::SubmitEvent| {
         ev.prevent_default();
@@ -98,6 +112,8 @@ pub fn Toolbar(sheet_model: SheetModel) -> impl IntoView {
                         placeholder="Go to cell (e.g., A1)"
                         prop:value=cell_input
                         on:input=move |ev| set_cell_input.set(event_target_value(&ev))
+                        on:focus=on_goto_focus
+                        on:blur=on_goto_blur
                         class="goto-input"
                     />
                     <button type="submit" class="goto-button">Go</button>
