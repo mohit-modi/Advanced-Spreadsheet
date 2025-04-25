@@ -1,0 +1,972 @@
+:root {
+  /* Light theme (default) */
+  --border-color: #e1e1e1;
+  --header-bg: #f3f3f3;
+  --selected-cell-color: #e8eaed;
+  --selected-cell-border: #1a73e8;
+  --hover-color: #f1f3f4;
+  --text-color: #202124;
+  --string-color: #006621;
+  --heading-color: #5f6368;
+  --bg-color: #ffffff;
+  --toolbar-bg: #f9f9f9;
+  --button-bg: white;
+  --button-text: #444;
+  --status-bg: #f8f9fa;
+  --corner-bg: #f3f3f3;
+  --formula-ref-bg: #f1f3f4;
+  --cell-bg: #ffffff;
+}
+
+[data-theme="dark"] {
+  /* Dark theme */
+  --border-color: #4a4a4a;
+  --header-bg: #2c2c2c;
+  --selected-cell-color: #3c4043;
+  --selected-cell-border: #4285f4;
+  --hover-color: #3c3c3c;
+  --text-color: #e8eaed;
+  --string-color: pink;
+  --heading-color: #a8abb0;
+  --bg-color: #202124;
+  --toolbar-bg: #2d2d2d;
+  --button-bg: #3c3c3c;
+  --button-text: #e0e0e0;
+  --status-bg: #2d2d2d;
+  --corner-bg: #2c2c2c;
+  --formula-ref-bg: #3c3c3c;
+  --cell-bg: #202124;
+}
+
+body {
+  font-family: 'Roboto', Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  color: var(--text-color);
+  background-color: var(--bg-color);
+}
+
+h1, h2, h3 {
+  color: var(--heading-color);
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 100%;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 10px;
+  color: var(--heading-color);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+  gap: 5px;
+  padding: 8px;
+  background-color: var(--toolbar-bg);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.toolbar button {
+  border: 1px solid var(--border-color);
+  background-color: var(--button-bg);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--button-text);
+}
+
+.toolbar button:hover {
+  background-color: var(--hover-color);
+}
+
+.goto-container {
+  margin-left: 10px; /* Changed from auto to 10px */
+  display: flex;
+  align-items: center;
+}
+
+.goto-form {
+  display: flex;
+}
+
+.goto-input {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px 0 0 4px;
+  font-family: monospace;
+  width: 160px; /* Changed from 100px to 150px */
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+.goto-button {
+  background-color: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.goto-button:hover {
+  background-color: #1567d3;
+}
+
+.grid-container {
+  overflow: auto;
+  flex-grow: 1;
+  position: relative;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+.grid {
+  display: table;  /* Change from inline-block to table */
+  border-collapse: collapse;
+  width: auto;     /* Change from min-width: 100% to auto to only be as wide as needed */
+  border: 1px solid var(--border-color);
+}
+
+.header-row {
+  display: table-header-group;  /* Change from flex to table-header-group */
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--header-bg);
+}
+
+.corner-cell {
+  min-width: 40px;
+  width: 40px;
+  height: 25px;
+  background-color: var(--corner-bg);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  position: sticky;
+  left: 0;
+  z-index: 15;
+}
+
+.header-cell {
+  display: table-cell;  /* Change from flex to table-cell */
+  min-width: 80px;
+  width: 80px;
+  height: 25px;
+  text-align: center;  /* Add this instead of flex alignment */
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--heading-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  box-sizing: border-box;
+  vertical-align: middle;  /* Add this */
+}
+
+.row {
+  display: table-row;  /* Change from flex to table-row */
+  height: 25px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.row-header {
+  display: table-cell;  /* Change from flex to table-cell */
+  min-width: 40px;
+  width: 40px;
+  height: 25px;
+  text-align: center;  /* Add this instead of flex alignment */
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--heading-color);
+  background-color: var(--header-bg);
+  border-right: 1px solid var(--border-color);
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  vertical-align: middle;  /* Add this */
+}
+
+.cell {
+  display: table-cell;  /* Add this */
+  min-width: 80px;
+  width: 80px;
+  height: 25px;
+  border-right: 1px solid var(--border-color);
+  padding: 0 4px;
+  vertical-align: middle;  /* Add this for vertical centering */
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+  box-sizing: border-box;
+  position: relative;
+  background-color: var(--cell-bg);
+  color: var(--text-color);
+}
+
+.cell:hover {
+  background-color: var(--hover-color);
+}
+
+.cell.selected {
+  background-color: var(--selected-cell-color);
+  /* Use outline instead of border to avoid affecting dimensions */
+  outline: 2px solid var(--selected-cell-border);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+.cell-string {
+  color: var(--string-color);
+  font-style: italic;
+}
+
+.cell-formula {
+  color: #0000FF;
+}
+
+.cell-number {
+  color: #000000;
+}
+
+/* Add to style.css for found cell highlighting */
+.cell.found-match {
+  animation: pulse-highlight 1.5s infinite alternate;
+  box-shadow: inset 0 0 8px #ffcc00;
+}
+
+@keyframes pulse-highlight {
+  from {
+    background-color: rgba(255, 204, 0, 0.3);
+  }
+  to {
+    background-color: rgba(255, 204, 0, 0.1);
+  }
+}
+
+/* Add a dark mode version too */
+[data-theme="dark"] .cell.found-match {
+  animation: pulse-highlight-dark 1.5s infinite alternate;
+  box-shadow: inset 0 0 8px #ffd700;
+}
+
+@keyframes pulse-highlight-dark {
+  from {
+    background-color: rgba(255, 215, 0, 0.3);
+  }
+  to {
+    background-color: rgba(255, 215, 0, 0.1);
+  }
+}
+
+.button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.button:hover {
+  background-color: #0056b3;
+}
+
+.status-bar {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--toolbar-bg);
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--heading-color);
+}
+
+.status-bar p {
+  margin: 0;
+}
+
+/* Command Box Styles */
+.command-box {
+  margin-bottom: 15px;
+  width: 100%;
+  display: flex;
+  border-radius: 4px;
+  transition: all 0.2s ease-in-out;
+}
+
+.command-box input {
+  flex-grow: 1;
+  padding: 8px 12px;
+  font-family: monospace;
+  font-size: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px 0 0 4px;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+.command-box button {
+  padding: 8px 16px;
+  background-color: #1a73e8;
+  color: white;
+  border: none;
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+}
+
+.command-box button:hover {
+  background-color: #1567d3;
+}
+
+/* Cell Edit Mode Styles */
+.command-box.cell-edit-mode {
+  border: 2px solid #4d90fe;
+  background-color: var(--selected-cell-color);
+  border-radius: 4px;
+}
+
+.command-box.cell-edit-mode input {
+  border-color: #4d90fe;
+  background-color: var(--bg-color);
+  border-right: none;
+  box-shadow: inset 0 0 2px rgba(77, 144, 254, 0.3);
+}
+
+.command-box.cell-edit-mode input::placeholder {
+  color: #4d90fe;
+  opacity: 0.8;
+}
+
+.command-box.cell-edit-mode button {
+  background-color: #4d90fe;
+}
+
+.command-box.cell-edit-mode button:hover {
+  background-color: #3d7fe8;
+}
+
+.status-box {
+  padding: 8px 12px;
+  margin-bottom: 15px;
+  background-color: var(--status-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 14px;
+  height: 20px;
+  color: var(--text-color);
+}
+
+/* Add these styles for the formula bar */
+.formula-bar {
+  display: flex;
+  margin-bottom: 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  height: 36px;
+}
+
+.cell-reference {
+  background-color: var(--formula-ref-bg);
+  padding: 8px 12px;
+  min-width: 60px;
+  font-family: monospace;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--border-color);
+}
+
+.formula-display {
+  flex-grow: 1;
+  padding: 8px 12px;
+  font-family: monospace;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  white-space: nowrap;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+}
+
+/* Add this new CSS for the theme toggle button */
+.theme-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 25px;
+  height: 25px;
+  border-radius: 20%;
+  border: 1px solid var(--border-color);
+  background-color: transparent;
+  color: var(--text-color);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.theme-toggle:hover {
+  background-color: var(--hover-color);
+}
+
+/* Help Button */
+.help-button {
+  position: absolute;
+  top: 10px;
+  right: 45px; /* Keep this position for the help button */
+  padding: 8px 16px; /* Increased padding for larger button */
+  background-color: #1a73e8; /* Match the Execute button color */
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: normal;
+  cursor: pointer;
+  color: white; /* Changed to white */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.help-button:hover {
+  background-color: #1567d3; /* Matching hover color from Execute button */
+}
+
+/* Add this new CSS for the export CSV button */
+.export-csv-button {
+  position: absolute;
+  top: 10px;
+  right: 120px; /* Position to the left of the help button */
+  padding: 8px 16px;
+  background-color: #1a73e8; /* Green color like the original export button */
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: normal;
+  cursor: pointer;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.export-csv-button:hover {
+  background-color: #1351a3;
+}
+
+/* Help Overlay */
+.help-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.help-overlay.visible {
+  opacity: 1;
+  pointer-events: all;
+}
+
+/* Help Content */
+.help-content {
+  background-color: var(--bg-color);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  width: 80%;
+  max-width: 700px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 0;
+  color: var(--text-color);
+}
+
+.help-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.help-header h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--heading-color);
+}
+
+.close-help {
+  background: transparent;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--text-color);
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.help-body {
+  padding: 20px;
+}
+
+.help-body h3 {
+  margin-top: 20px;
+  margin-bottom: 10px;
+  font-size: 16px;
+  color: var(--heading-color);
+}
+
+.help-body ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.help-body li {
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+/* Help container in toolbar */
+.help-container {
+  position: absolute;
+  top: 0px;
+  right: 0px;
+}
+
+.validation-error {
+  background-color: #d11717;
+}
+
+/* Startup Dialog */
+.startup-dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.startup-dialog {
+    background-color: #202124;
+    border-radius: 8px;
+    padding: 24px;
+    width: 500px;
+    max-width: 90%;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    color: #e8eaed;
+}
+
+.startup-dialog h2 {
+    margin-top: 0;
+    color: white;
+    border-bottom: 1px solid #4a4a4a;
+    padding-bottom: 12px;
+}
+
+.startup-dialog p {
+    color: #ccc;
+}
+
+.startup-options {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.option {
+    padding: 16px;
+    border: 1px solid #4a4a4a;
+    border-radius: 4px;
+    background-color: #202124;
+}
+
+.option h3 {
+    margin-top: 0;
+    color: white;
+}
+
+.option-hint {
+    color: #666;
+    font-size: 0.9em;
+    margin-top: 6px;
+}
+
+.dimensions-input {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 10px;
+}
+
+.input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.input-group label {
+    width: 80px;
+    font-weight: 500;
+    color: #ccc;
+}
+
+.input-group input {
+    padding: 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    width: 60px;
+}
+
+.limit-hint {
+    color: #aaa;
+}
+
+.primary-button {
+    background-color: #4285f4;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+.primary-button:hover {
+    background-color: #3367d6;
+}
+
+.error {
+    color: #d32f2f;
+    background-color: #ffebee;
+    padding: 8px;
+    border-radius: 4px;
+    border-left: 4px solid #d32f2f;
+}
+
+.loading {
+    color: #1976d2;
+    background-color: #e3f2fd;
+    padding: 8px;
+    border-radius: 4px;
+    border-left: 4px solid #1976d2;
+}
+
+/* Add this to your existing CSS */
+.limit-hint {
+    color: #666;
+    font-size: 0.8em;
+    margin-left: 5px;
+}
+
+
+/* Find and Replace Dialog */
+.find-button {
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  margin-left: 10px;
+}
+
+.find-button:hover {
+  background-color: var(--hover-color);
+}
+
+/* Find and Replace Dialog - Adjusted Size */
+.find-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: transparent; /* Change from rgba(0, 0, 0, 0.5) to transparent */
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding-top: 60px;
+  padding-right: 20px;
+  z-index: 1000;
+  visibility: hidden;
+  opacity: 0;
+  transition: visibility 0s linear 0.25s, opacity 0.25s;
+}
+
+.find-dialog.visible {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.find-dialog-content {
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 15px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  width: 320px;
+  max-width: 90%;
+}
+
+.find-dialog h3 {
+  margin-top: 0;
+  margin-bottom: 10px;        /* Reduced from 16px */
+  font-size: 14px;            /* Reduced from 16px */
+}
+
+.find-row, .replace-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;         /* Reduced from 12px */
+  gap: 6px;                   /* Reduced from 8px */
+}
+
+.find-row label, .replace-row label {
+  width: 80px;                /* Reduced from 100px */
+  flex-shrink: 0;
+}
+
+.find-row input, .replace-row input {
+  flex-grow: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--input-bg);
+  color: var(--text-color);
+}
+
+.find-dialog button {
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.find-dialog button:hover {
+  background-color: var(--hover-color);
+}
+
+/* Find and Replace Dialog Options - Rename from .option to .find-option */
+.options-row {
+  display: flex;
+  flex-direction: column;     /* Changed to vertical layout */
+  gap: 6px;                   /* Reduced from 12px */
+  margin-bottom: 12px;        /* Reduced margin */
+}
+
+.find-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-option input[type="checkbox"] {
+  margin: 0;
+}
+
+.close-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px !important;
+}
+
+/* Graph Dialog */
+.graph-dialog {
+  background-color: var(--bg-color);
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 700px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  position: relative;
+}
+
+.graph-dialog h2 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  font-size: 18px;
+  color: var(--heading-color);
+}
+
+.graph-dialog .input-row {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.graph-dialog label {
+  font-size: 14px;
+  margin-bottom: 6px;
+  color: var(--text-color);
+}
+
+.graph-dialog input[type="text"] {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: var(--input-bg);
+  color: var(--text-color);
+}
+
+.graph-type-selector {
+  margin-bottom: 16px;
+}
+
+.graph-type-options {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.graph-type-button {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.graph-type-button:hover {
+  background-color: var(--hover-color);
+}
+
+.graph-type-button.selected {
+  background-color: var(--selected-cell-border);
+  color: white;
+  border-color: var(--selected-cell-border);
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+
+.primary-button {
+  background-color: var(--selected-cell-border);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cancel-button {
+  background-color: var(--button-bg);
+  color: var(--button-text);
+  border: 1px solid var(--border-color);
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.graph-result {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+.graph-container {
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  overflow: auto;
+}
+
+/* SVG Graph Styling */
+.graph-title {
+  fill: var(--text-color);
+  font-family: sans-serif;
+  font-weight: 500;
+}
+
+.graph-label {
+  fill: var(--text-color);
+  font-family: sans-serif;
+  font-size: 12px;
+}
+
+.graph-error {
+  fill: #e34c4c;
+  font-family: sans-serif;
+}
+
+/* Add this to your style.css file */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.7);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  visibility: hidden;
+  opacity: 0;
+  transition: visibility 0s linear 0.25s, opacity 0.25s;
+}
+
+.modal-overlay.visible {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--button-bg);
+  color: var(--button-text);
+}
+
+.toolbar button:disabled:hover {
+  background-color: var(--button-bg);
+}
