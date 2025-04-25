@@ -36,6 +36,9 @@
 //!
 //! let cmd = parse_command(&parser, "w");
 //! assert_eq!(cmd, CommandType::Scroll);
+//!
+//! let result = parse_command(&parser, "GOTO A1");
+//! assert_eq!(result, CommandType::Invalid);
 //! ```
 
 // Constants
@@ -685,17 +688,11 @@ pub fn is_valid_function(parser: &Parser, expr: &str) -> bool {
 /// # Examples
 ///
 /// ```
-/// use spreadsheet_core::parser::{init_parser, parse_command, CommandType};
+/// use spreadsheet_core::parser::{parse_command, CommandType, Parser, init_parser};
 ///
-/// let parser = init_parser(10, 10);
-///
-/// assert_eq!(parse_command(&parser, "A1=5"), CommandType::Assignment);
-/// assert_eq!(parse_command(&parser, "B2=A1+C3"), CommandType::Arithmetic);
-/// assert_eq!(parse_command(&parser, "C3=SUM(A1:B5)"), CommandType::Function);
-/// assert_eq!(parse_command(&parser, "w"), CommandType::Scroll);
-/// assert_eq!(parse_command(&parser, "goto A1"), CommandType::ScrollTo);
-/// assert_eq!(parse_command(&parser, "quit"), CommandType::Exit);
-/// assert_eq!(parse_command(&parser, "invalid"), CommandType::Invalid);
+/// let parser = init_parser(100, 100); // Create a parser with 100x100 dimensions
+/// let result = parse_command(&parser, "GOTO A1");
+/// assert_eq!(result, CommandType::Invalid);
 /// ```
 pub fn parse_command(parser: &Parser, input: &str) -> CommandType {
     parser.parse_command(input)

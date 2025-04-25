@@ -6,8 +6,8 @@ all: spreadsheet
 # Build the release version and rename it to "spreadsheet"
 spreadsheet:
 	cargo build --release
-	@if [ -f target/release/spreadsheet_backend ]; then \
-		cp target/release/spreadsheet_backend target/release/spreadsheet; \
+	@if [ -f target/release/spreadsheet_core ]; then \
+		mv target/release/spreadsheet_core target/release/spreadsheet; \
 	fi
 
 # Clean the build artifacts

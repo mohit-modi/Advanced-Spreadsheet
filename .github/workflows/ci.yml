@@ -4,12 +4,12 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'spreadsheet-core/**'
+      - 'spreadsheet_core/**'
       - '.github/workflows/ci.yml'
   pull_request:
     branches: [ main ]
     paths:
-      - 'spreadsheet-core/**'
+      - 'spreadsheet_core/**'
 
 env:
   CARGO_TERM_COLOR: always
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./spreadsheet-core
+        working-directory: ./spreadsheet_core
 
     steps:
     - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
-          spreadsheet-core/target
+          spreadsheet_core/target
         key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: ${{ runner.os }}-cargo-
     
@@ -63,5 +63,5 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: code-coverage-report
-        path: spreadsheet-core/tarpaulin-report.html
+        path: spreadsheet_core/tarpaulin-report.html
         if-no-files-found: warn

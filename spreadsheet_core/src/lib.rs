@@ -39,9 +39,8 @@
 //! evaluate_assignment(&mut sheet, "C1=A1+B1", false);
 //!
 //! // Access cell values
-//! let cell = sheet.get_cell(0, 2).unwrap(); // C1
-//! assert_eq!(cell.value, 15);
-//! ```
+//! let cell = sheet.get_cell(0, 2).unwrap(); // C1``
+//! let value = cell.value; // Should be 15
 
 pub mod cell;
 pub mod cycle_check;

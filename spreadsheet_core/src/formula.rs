@@ -1238,7 +1238,7 @@ pub fn stdev_range(
 ///
 /// // Now B1 no longer depends on A1
 /// ```
-fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
+pub fn cleanup_old_formula(sheet: &mut Sheet, row: usize, col: usize) {
     let has_formula;
     let formula;
     let formula_type;
