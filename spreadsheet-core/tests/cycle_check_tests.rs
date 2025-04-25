@@ -1,9 +1,9 @@
-use spreadsheet_backend::cycle_check::{
+use spreadsheet_core::cycle_check::{
     bfs_restore, check_for_cycle, extract_parents, extract_range, extract_sleep_arg,
     is_valid_formula,
 };
-use spreadsheet_backend::formula::{evaluate_assignment, evaluate_function};
-use spreadsheet_backend::sheet::Sheet;
+use spreadsheet_core::formula::{evaluate_assignment, evaluate_function};
+use spreadsheet_core::sheet::Sheet;
 
 #[test]
 fn test_cycle_detection() {

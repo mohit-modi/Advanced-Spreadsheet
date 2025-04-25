@@ -1,8 +1,8 @@
-use spreadsheet_backend::formula::{
+use spreadsheet_core::formula::{
     avg_range, evaluate_arithmetic, evaluate_assignment, evaluate_function, max_range, min_range,
     stdev_range, sum_range,
 };
-use spreadsheet_backend::sheet::Sheet;
+use spreadsheet_core::sheet::Sheet;
 
 #[test]
 fn test_cell_assignment() {
@@ -274,11 +274,11 @@ fn test_reevaluate_cell() {
     }
 
     // Reevaluate B1 - should read updated A1
-    spreadsheet_backend::formula::reevaluate_cell(&mut sheet, 0, 1);
+    spreadsheet_core::formula::reevaluate_cell(&mut sheet, 0, 1);
     assert_eq!(sheet.get_cell(0, 1).unwrap().value, 20);
 
     // Reevaluate C1 - should read updated B1
-    spreadsheet_backend::formula::reevaluate_cell(&mut sheet, 0, 2);
+    spreadsheet_core::formula::reevaluate_cell(&mut sheet, 0, 2);
     assert_eq!(sheet.get_cell(0, 2).unwrap().value, 25);
 }
 
@@ -384,17 +384,17 @@ fn test_dfs_toposort() {
     assert_eq!(sheet.get_cell(1, 1).unwrap().child_list.len(), 1); // B2 has one child
 
     // Create a stack for topological sort
-    let mut stack = spreadsheet_backend::utils::create_stack();
+    let mut stack = spreadsheet_core::utils::create_stack();
 
     // Run DFS toposort from A1
-    spreadsheet_backend::formula::dfs_toposort(&mut sheet, &mut stack, 0, 0);
+    spreadsheet_core::formula::dfs_toposort(&mut sheet, &mut stack, 0, 0);
 
     // After toposort, the stack should have cells in reverse dependency order
     // The order should be: A1, B1/B2, C1/C2 (last to first)
 
     // Check the order of cells in the stack by popping (order may vary between B1/B2 and C1/C2)
     let mut popped_cells = Vec::new();
-    while let Some(cell) = spreadsheet_backend::utils::pop(&mut stack) {
+    while let Some(cell) = spreadsheet_core::utils::pop(&mut stack) {
         popped_cells.push(cell);
     }
 
@@ -409,7 +409,7 @@ fn test_dfs_toposort() {
     assert_eq!(sheet.get_cell(1, 2).unwrap().is_visited, 1);
 
     // Restore visited flags using BFS
-    spreadsheet_backend::cycle_check::bfs_restore(&mut sheet, 0, 0);
+    spreadsheet_core::cycle_check::bfs_restore(&mut sheet, 0, 0);
 
     // Verify visited flags are reset
     assert_eq!(sheet.get_cell(0, 0).unwrap().is_visited, 0);
@@ -448,7 +448,7 @@ fn test_update_cell_children() {
     }
 
     // Update all dependent cells
-    spreadsheet_backend::formula::update_cell_children(&mut sheet, 0, 0);
+    spreadsheet_core::formula::update_cell_children(&mut sheet, 0, 0);
 
     // Verify all values were properly updated
     assert_eq!(sheet.get_cell(0, 0).unwrap().value, 10); // A1 = 10
@@ -464,7 +464,7 @@ fn test_update_cell_children() {
     }
 
     // Update all dependent cells
-    spreadsheet_backend::formula::update_cell_children(&mut sheet, 0, 0);
+    spreadsheet_core::formula::update_cell_children(&mut sheet, 0, 0);
 
     // Verify error propagated through the entire chain
     assert!(!sheet.get_cell(0, 0).unwrap().is_valid_value); // A1
@@ -479,7 +479,7 @@ fn test_update_cell_children() {
     evaluate_assignment(&mut isolated_sheet, "A1=42", false);
 
     // This should do nothing but not crash
-    spreadsheet_backend::formula::update_cell_children(&mut isolated_sheet, 0, 0);
+    spreadsheet_core::formula::update_cell_children(&mut isolated_sheet, 0, 0);
     assert_eq!(isolated_sheet.get_cell(0, 0).unwrap().value, 42);
 }
 
@@ -525,7 +525,7 @@ fn test_complex_dependency_update() {
     }
 
     // Update all dependent cells
-    spreadsheet_backend::formula::update_cell_children(&mut sheet, 0, 0);
+    spreadsheet_core::formula::update_cell_children(&mut sheet, 0, 0);
 
     // Verify all values were correctly updated through complex paths
     assert_eq!(sheet.get_cell(0, 0).unwrap().value, 20); // A1 = 20
@@ -600,7 +600,7 @@ fn test_sleep_with_dependencies() {
     }
 
     // Update all dependent cells
-    spreadsheet_backend::formula::update_cell_children(&mut sheet, 0, 0);
+    spreadsheet_core::formula::update_cell_children(&mut sheet, 0, 0);
 
     // Verify error propagation through the chain
     assert!(!sheet.get_cell(0, 0).unwrap().is_valid_value); // A1 invalid

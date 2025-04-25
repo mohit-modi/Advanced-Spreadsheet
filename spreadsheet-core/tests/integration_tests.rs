@@ -1,5 +1,5 @@
-use spreadsheet_backend::formula::{evaluate_assignment, evaluate_function};
-use spreadsheet_backend::sheet::Sheet;
+use spreadsheet_core::formula::{evaluate_assignment, evaluate_function};
+use spreadsheet_core::sheet::Sheet;
 
 #[test]
 fn test_circular_reference_detection() {

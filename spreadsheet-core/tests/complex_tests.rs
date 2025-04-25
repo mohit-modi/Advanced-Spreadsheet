@@ -1,6 +1,6 @@
-use spreadsheet_backend::formula::{evaluate_arithmetic, evaluate_assignment, evaluate_function};
-use spreadsheet_backend::parser::{init_parser, parse_command, CommandType, MAX_COL, MAX_ROW};
-use spreadsheet_backend::sheet::{create_sheet, scroll_to_cell, scroll_viewport};
+use spreadsheet_core::formula::{evaluate_arithmetic, evaluate_assignment, evaluate_function};
+use spreadsheet_core::parser::{init_parser, parse_command, CommandType, MAX_COL, MAX_ROW};
+use spreadsheet_core::sheet::{create_sheet, scroll_to_cell, scroll_viewport};
 
 // Mock the main function's core logic
 fn process_commands(rows: usize, cols: usize, commands: &[&str]) -> (bool, Vec<String>) {

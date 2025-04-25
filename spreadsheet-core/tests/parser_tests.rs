@@ -1,4 +1,4 @@
-use spreadsheet_backend::parser::{init_parser, parse_command, CommandType};
+use spreadsheet_core::parser::{init_parser, parse_command, CommandType};
 
 #[test]
 fn test_parser_initialization() {
@@ -8,15 +8,15 @@ fn test_parser_initialization() {
     // let's test the parser's functionality
 
     // Test that cell references within bounds are valid
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "A1"));
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "Z99"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "A1"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "Z99"));
 
     // Cell at max bounds should be valid
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "CV100")); // For 100 columns
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "CV100")); // For 100 columns
 
     // Cells beyond bounds should be invalid
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A101")); // Row too large
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "CW1")); // Column too large
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A101")); // Row too large
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "CW1")); // Column too large
 }
 
 #[test]
@@ -144,23 +144,23 @@ fn test_cell_validation() {
     let parser = init_parser(10, 10);
 
     // Test valid cell references for 10x10 grid
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "A1"));
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "J10"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "A1"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "J10"));
 
     // Test invalid cell references
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "K1")); // Column too large
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A11")); // Row too large
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "")); // Empty
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A0")); // Row 0 (invalid)
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "0A")); // Format incorrect
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A-1")); // Negative row
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "K1")); // Column too large
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A11")); // Row too large
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "")); // Empty
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A0")); // Row 0 (invalid)
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "0A")); // Format incorrect
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A-1")); // Negative row
 
     // Test with lowercase
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "a1")); // Should be case-insensitive
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "a1")); // Should be case-insensitive
 
     // Test boundary conditions
     let large_parser = init_parser(999, 18278); // Maximum possible dimensions
-    assert!(spreadsheet_backend::parser::is_valid_cell(
+    assert!(spreadsheet_core::parser::is_valid_cell(
         &large_parser,
         "ZZZ999"
     ));
@@ -171,36 +171,36 @@ fn test_signed_constant_validation() {
     let parser = init_parser(10, 10);
 
     // Test valid constants
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "-123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "+123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "0"
     ));
 
     // Test invalid constants
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, ""
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "abc"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "12a"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "a12"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "-"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "+"
     ));
 }
@@ -277,28 +277,28 @@ fn test_cell_validation_edge_cases() {
     let parser = init_parser(100, 100);
 
     // Test basic cell validation
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "A1"));
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "Z99"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "A1"));
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "Z99"));
 
     // Test edge cases
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "")); // Empty
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A")); // Missing row
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "1")); // Missing column
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A0")); // Row 0 invalid
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A-1")); // Negative row
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "123")); // No column
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "")); // Empty
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A")); // Missing row
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "1")); // Missing column
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A0")); // Row 0 invalid
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A-1")); // Negative row
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "123")); // No column
 
     // Test boundaries
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "A100")); // Within range
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "A101")); // Out of range
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "A100")); // Within range
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "A101")); // Out of range
 
     // Test multi-character columns
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "AA1")); // Valid
-    assert!(spreadsheet_backend::parser::is_valid_cell(&parser, "CV100")); // Valid
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "AA1")); // Valid
+    assert!(spreadsheet_core::parser::is_valid_cell(&parser, "CV100")); // Valid
 
     // Test mixed case
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "a1")); // Lowercase
-    assert!(!spreadsheet_backend::parser::is_valid_cell(&parser, "Ab1")); // Mixed case
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "a1")); // Lowercase
+    assert!(!spreadsheet_core::parser::is_valid_cell(&parser, "Ab1")); // Mixed case
 }
 
 #[test]
@@ -306,39 +306,39 @@ fn test_formula_validation() {
     let parser = init_parser(100, 100);
 
     // Test valid numeric constants
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "-123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "+123"
     ));
-    assert!(spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "0"
     ));
 
     // Test invalid constants
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, ""
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "12a"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "a12"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "-"
     ));
-    assert!(!spreadsheet_backend::parser::is_valid_signed_constant(
+    assert!(!spreadsheet_core::parser::is_valid_signed_constant(
         &parser, "+"
     ));
 
     // Test term validation (if available as public function)
     if let Some(_validate_term) =
-        Option::<fn(&spreadsheet_backend::parser::Parser, &str) -> bool>::None
+        Option::<fn(&spreadsheet_core::parser::Parser, &str) -> bool>::None
     {
         // This would test validate_term if it were public
     }

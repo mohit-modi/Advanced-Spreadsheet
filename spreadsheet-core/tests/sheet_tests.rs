@@ -1,4 +1,4 @@
-use spreadsheet_backend::sheet::{
+use spreadsheet_core::sheet::{
     col_ref_to_index, create_sheet, parse_cell_ref, scroll_to_cell, scroll_viewport, view_sheet,
 };
 

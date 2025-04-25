@@ -1,4 +1,4 @@
-use spreadsheet_backend::{
+use spreadsheet_core::{
     formula::evaluate_assignment,
     main_lib::{format_prompt, parse_arguments, process_command},
     parser::{init_parser, parse_command, CommandType},

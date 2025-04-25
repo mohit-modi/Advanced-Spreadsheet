@@ -1,4 +1,4 @@
-use spreadsheet_backend::utils::{
+use spreadsheet_core::utils::{
     create_queue, create_stack, dequeue, enqueue, is_queue_empty, is_stack_empty, pop, push,
 };
 

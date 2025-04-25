@@ -1,5 +1,5 @@
-use spreadsheet_backend::cell::{delete_child, make_child, Cell};
-use spreadsheet_backend::sheet::Sheet;
+use spreadsheet_core::cell::{delete_child, make_child, Cell};
+use spreadsheet_core::sheet::Sheet;
 
 #[test]
 fn test_cell_creation() {
