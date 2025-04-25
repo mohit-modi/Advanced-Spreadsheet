@@ -1,6 +1,6 @@
-use leptos::*;
 use crate::models::SheetModel;
 use leptos::logging::log;
+use leptos::*;
 
 #[component]
 pub fn StatusBox(sheet_model: SheetModel) -> impl IntoView {
@@ -10,7 +10,7 @@ pub fn StatusBox(sheet_model: SheetModel) -> impl IntoView {
         log!("Status updated: {}", msg);
         msg
     });
-    
+
     view! {
         <div class="status-box">
             <span>{move || status.get()}</span>
