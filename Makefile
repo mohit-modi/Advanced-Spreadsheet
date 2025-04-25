@@ -25,7 +25,7 @@ clean:
 	cd back_end && cargo clean
 	cd front_end && cargo clean
 	rm -rf target/release/spreadsheet
-	rm *.aux *.log *.out *.pdf
+	rm -rf *.aux *.log *.out *.pdf
 
 # Run tests for all components
 test:
