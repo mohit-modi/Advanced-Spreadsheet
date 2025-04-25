@@ -1,39 +1,39 @@
 //! # Parser Module
-//! 
+//!
 //! This module provides functionality for parsing and validating commands
 //! and expressions in the spreadsheet application.
-//! 
+//!
 //! It handles:
 //! - Command recognition and categorization
 //! - Cell reference validation
 //! - Range expression parsing
 //! - Arithmetic and function expression validation
-//! 
+//!
 //! ## Supported Commands
-//! 
+//!
 //! - Cell assignments: `A1=5`, `B2=A1+5`
 //! - Functions: `C3=SUM(A1:B2)`, `D4=MAX(A1:C3)`
 //! - Navigation: `w` (up), `a` (left), `s` (down), `d` (right)
 //! - Scroll to: `goto A10`
 //! - Control: `enable`, `disable`, `quit`
-//! 
+//!
 //! ## Example
-//! 
+//!
 //! ```
 //! use spreadsheet_core::parser::{init_parser, parse_command, CommandType};
-//! 
+//!
 //! let parser = init_parser(10, 10);
-//! 
+//!
 //! // Parse different commands
 //! let cmd = parse_command(&parser, "A1=5");
 //! assert_eq!(cmd, CommandType::Assignment);
-//! 
+//!
 //! let cmd = parse_command(&parser, "B2=A1+C3");
 //! assert_eq!(cmd, CommandType::Arithmetic);
-//! 
+//!
 //! let cmd = parse_command(&parser, "C3=SUM(A1:B5)");
 //! assert_eq!(cmd, CommandType::Function);
-//! 
+//!
 //! let cmd = parse_command(&parser, "w");
 //! assert_eq!(cmd, CommandType::Scroll);
 //! ```
@@ -478,21 +478,21 @@ impl Parser {
 }
 
 /// Initialize a new parser
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `rows` - Maximum number of rows
 /// * `cols` - Maximum number of columns
-/// 
+///
 /// # Returns
-/// 
+///
 /// A new Parser instance
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::init_parser;
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// // Parser can now be used for command validation
 /// ```
@@ -501,34 +501,34 @@ pub fn init_parser(rows: usize, cols: usize) -> Parser {
 }
 
 /// Convert a column reference (A, B, ..., AA, AB, ...) to a number
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `col_ref` - Column reference string (e.g., "A", "BC")
-/// 
+///
 /// # Returns
-/// 
+///
 /// Zero-based column index
 pub fn column_to_number(col_ref: &str) -> usize {
     Parser::column_to_number(col_ref)
 }
 
 /// Check if a cell reference is valid
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `cell` - Cell reference (e.g., "A1", "BC23")
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if the cell reference is valid, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_cell};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_cell(&parser, "A1"));
 /// assert!(is_valid_cell(&parser, "J10"));
@@ -540,21 +540,21 @@ pub fn is_valid_cell(parser: &Parser, cell: &str) -> bool {
 }
 
 /// Check if a range reference is valid
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `range` - Range reference (e.g., "A1:B5")
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if the range reference is valid, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_range};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_range(&parser, "A1:B5"));
 /// assert!(is_valid_range(&parser, "A1:J10"));
@@ -565,22 +565,22 @@ pub fn is_valid_range(parser: &Parser, range: &str) -> bool {
 }
 
 /// Check if range order is valid (start cell is before end cell)
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `start_cell` - Starting cell reference
 /// * `end_cell` - Ending cell reference
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if start_cell is at or before end_cell, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_range_order};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_range_order(&parser, "A1", "B5"));
 /// assert!(is_valid_range_order(&parser, "A1", "A1")); // Single cell
@@ -591,21 +591,21 @@ pub fn is_valid_range_order(parser: &Parser, start_cell: &str, end_cell: &str) -
 }
 
 /// Check if a string is a valid signed constant
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `s` - String to check
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if the string is a valid signed integer, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_signed_constant};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_signed_constant(&parser, "123"));
 /// assert!(is_valid_signed_constant(&parser, "-456"));
@@ -617,21 +617,21 @@ pub fn is_valid_signed_constant(parser: &Parser, s: &str) -> bool {
 }
 
 /// Check if a string is a valid arithmetic expression
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `expr` - Expression to check (e.g., "A1+B2")
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if the expression is a valid arithmetic expression, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_arithmetic};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_arithmetic(&parser, "A1+B2"));
 /// assert!(is_valid_arithmetic(&parser, "A1-5"));
@@ -644,21 +644,21 @@ pub fn is_valid_arithmetic(parser: &Parser, expr: &str) -> bool {
 }
 
 /// Check if a string is a valid function expression
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `expr` - Expression to check (e.g., "SUM(A1:B5)")
-/// 
+///
 /// # Returns
-/// 
+///
 /// `true` if the expression is a valid function, `false` otherwise
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, is_valid_function};
-/// 
+///
 /// let parser = init_parser(10, 10);
 /// assert!(is_valid_function(&parser, "SUM(A1:B5)"));
 /// assert!(is_valid_function(&parser, "MIN(A1:A10)"));
@@ -672,23 +672,23 @@ pub fn is_valid_function(parser: &Parser, expr: &str) -> bool {
 }
 
 /// Parse a command string and determine its type
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `parser` - Parser instance
 /// * `input` - Command string to parse
-/// 
+///
 /// # Returns
-/// 
+///
 /// The type of the command
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::parser::{init_parser, parse_command, CommandType};
-/// 
+///
 /// let parser = init_parser(10, 10);
-/// 
+///
 /// assert_eq!(parse_command(&parser, "A1=5"), CommandType::Assignment);
 /// assert_eq!(parse_command(&parser, "B2=A1+C3"), CommandType::Arithmetic);
 /// assert_eq!(parse_command(&parser, "C3=SUM(A1:B5)"), CommandType::Function);

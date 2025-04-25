@@ -52,19 +52,19 @@ pub const MAX_CELL_REF_LEN: usize = 6; // Supports up to ZZZ999
 pub struct Sheet {
     /// The grid of cells
     cells: Vec<Vec<Cell>>, // Direct ownership of cells
-    
+
     /// Total number of rows in the sheet
     rows: usize,
-    
+
     /// Total number of columns in the sheet
     cols: usize,
-    
+
     /// Current viewport top-left row (0-indexed)
     view_row: usize,
-    
+
     /// Current viewport top-left column (0-indexed)
     view_col: usize,
-    
+
     /// Whether to display the sheet in the terminal
     output_enabled: bool,
 }
@@ -240,14 +240,14 @@ impl Sheet {
     }
 
     /// Gets an immutable reference to a cell at the specified coordinates
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `row` - Row index (0-based)
     /// * `col` - Column index (0-based)
-    /// 
+    ///
     /// # Returns
-    /// 
+    ///
     /// * `Some(&Cell)` if the coordinates are valid
     /// * `None` if the coordinates are out of bounds
     pub fn get_cell(&self, row: usize, col: usize) -> Option<&Cell> {
@@ -259,14 +259,14 @@ impl Sheet {
     }
 
     /// Gets a mutable reference to a cell at the specified coordinates
-    /// 
+    ///
     /// # Arguments
-    /// 
+    ///
     /// * `row` - Row index (0-based)
     /// * `col` - Column index (0-based)
-    /// 
+    ///
     /// # Returns
-    /// 
+    ///
     /// * `Some(&mut Cell)` if the coordinates are valid
     /// * `None` if the coordinates are out of bounds
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
@@ -341,16 +341,16 @@ impl Sheet {
 }
 
 /// Creates a new sheet with the specified dimensions
-/// 
+///
 /// This is a convenience function that wraps `Sheet::new`
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `rows` - Number of rows
 /// * `cols` - Number of columns
-/// 
+///
 /// # Returns
-/// 
+///
 /// * `Some(Sheet)` if the dimensions are valid
 /// * `None` if the dimensions exceed constraints
 pub fn create_sheet(rows: usize, cols: usize) -> Option<Sheet> {

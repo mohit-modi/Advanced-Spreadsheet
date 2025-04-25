@@ -1,33 +1,33 @@
 //! # Formula Module
-//! 
+//!
 //! This module provides functions for evaluating formulas in the spreadsheet.
 //! It handles various formula types:
-//! 
+//!
 //! - Simple assignments (A1=123)
 //! - Cell references (A1=B2)
 //! - Arithmetic operations (A1=B1+C1)
 //! - Functions like SUM, MIN, MAX, AVG, STDEV, SLEEP
-//! 
+//!
 //! The module also manages cell dependencies and updates to ensure
 //! that when a cell's value changes, all dependent cells are updated.
-//! 
+//!
 //! ## Example
-//! 
+//!
 //! ```
 //! use spreadsheet_core::Sheet;
 //! use spreadsheet_core::formula::{evaluate_assignment, evaluate_arithmetic};
-//! 
+//!
 //! let mut sheet = Sheet::new(10, 10).unwrap();
-//! 
+//!
 //! // Set cell A1 to 5
 //! evaluate_assignment(&mut sheet, "A1=5", false);
-//! 
+//!
 //! // Set cell A2 to 10
 //! evaluate_assignment(&mut sheet, "A2=10", false);
-//! 
+//!
 //! // Set cell A3 to A1+A2
 //! evaluate_arithmetic(&mut sheet, "A3=A1+A2", false);
-//! 
+//!
 //! // Get the result
 //! let cell = sheet.get_cell(2, 0).unwrap();
 //! assert_eq!(cell.value, 15);
@@ -43,29 +43,29 @@ use crate::sheet::Sheet;
 use crate::utils::{create_stack, is_stack_empty, pop, push};
 
 /// DFS topological sort to find evaluation order
-/// 
+///
 /// Performs a depth-first search to create a topological ordering
 /// of cells based on their dependencies, ensuring cells are evaluated
 /// in the correct order.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `stack` - Stack to store the sorted cells
 /// * `row` - Starting row index
 /// * `col` - Starting column index
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::{evaluate_assignment, dfs_toposort};
 /// use spreadsheet_core::utils::create_stack;
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
 /// evaluate_assignment(&mut sheet, "A1=5", false);
 /// evaluate_assignment(&mut sheet, "B1=A1", false);
-/// 
+///
 /// let mut stack = create_stack();
 /// dfs_toposort(&mut sheet, &mut stack, 0, 1); // Start at B1
 /// ```
@@ -103,30 +103,30 @@ pub fn dfs_toposort(sheet: &mut Sheet, stack: &mut crate::utils::Stack, row: usi
 }
 
 /// Update dependent cells when a cell's value changes
-/// 
+///
 /// When a cell's value changes, all dependent cells need to be reevaluated.
 /// This function finds all dependent cells and updates them.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `r` - Row index of the modified cell
 /// * `c` - Column index of the modified cell
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::{evaluate_assignment, update_cell_children};
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
 /// evaluate_assignment(&mut sheet, "A1=5", false);
 /// evaluate_assignment(&mut sheet, "B1=A1", false);
-/// 
+///
 /// // Change A1 and update dependencies
 /// evaluate_assignment(&mut sheet, "A1=10", false);
 /// update_cell_children(&mut sheet, 0, 0);
-/// 
+///
 /// // B1 should now be 10
 /// let cell = sheet.get_cell(0, 1).unwrap();
 /// assert_eq!(cell.value, 10);
@@ -162,33 +162,33 @@ pub fn update_cell_children(sheet: &mut Sheet, r: usize, c: usize) {
 }
 
 /// Reevaluate a cell based on its formula
-/// 
+///
 /// Recalculates a cell's value based on its stored formula.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `row` - Row index of the cell to reevaluate
 /// * `col` - Column index of the cell to reevaluate
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::{evaluate_assignment, reevaluate_cell};
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
 /// evaluate_assignment(&mut sheet, "A1=5", false);
 /// evaluate_assignment(&mut sheet, "B1=A1", false);
-/// 
+///
 /// // Change A1 without updating dependencies
 /// if let Some(cell) = sheet.get_cell_mut(0, 0) {
 ///     cell.value = 10;
 /// }
-/// 
+///
 /// // Reevaluate B1
 /// reevaluate_cell(&mut sheet, 0, 1);
-/// 
+///
 /// // B1 should now be 10
 /// let cell = sheet.get_cell(0, 1).unwrap();
 /// assert_eq!(cell.value, 10);
@@ -224,33 +224,33 @@ pub fn reevaluate_cell(sheet: &mut Sheet, row: usize, col: usize) {
 }
 
 /// Evaluate simple assignments like "A1=123" or "A1=B2"
-/// 
+///
 /// Processes simple assignment formulas, updating the cell value
 /// and establishing dependencies.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `cell_ref` - The assignment formula (e.g., "A1=123" or "A1=B2")
 /// * `is_recalculate` - Whether this is a recalculation
-/// 
+///
 /// # Returns
-/// 
+///
 /// * `true` if evaluation was successful
 /// * `false` if the formula is invalid or would create a cycle
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::evaluate_assignment;
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
-/// 
+///
 /// // Set cell A1 to 5
 /// let success = evaluate_assignment(&mut sheet, "A1=5", false);
 /// assert!(success);
-/// 
+///
 /// // Set cell B1 to reference A1
 /// let success = evaluate_assignment(&mut sheet, "B1=A1", false);
 /// assert!(success);
@@ -345,37 +345,37 @@ pub fn evaluate_assignment(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
 }
 
 /// Evaluate arithmetic operations like "A1=B1+C1"
-/// 
+///
 /// Processes arithmetic formulas with addition, subtraction,
 /// multiplication, or division.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `cell_ref` - The arithmetic formula (e.g., "A1=B1+C1")
 /// * `is_recalculate` - Whether this is a recalculation
-/// 
+///
 /// # Returns
-/// 
+///
 /// * `true` if evaluation was successful
 /// * `false` if the formula is invalid or would create a cycle
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::{evaluate_assignment, evaluate_arithmetic};
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
-/// 
+///
 /// // Set up initial values
 /// evaluate_assignment(&mut sheet, "A1=5", false);
 /// evaluate_assignment(&mut sheet, "B1=10", false);
-/// 
+///
 /// // Set C1 to A1+B1
 /// let success = evaluate_arithmetic(&mut sheet, "C1=A1+B1", false);
 /// assert!(success);
-/// 
+///
 /// // Check result
 /// let cell = sheet.get_cell(0, 2).unwrap();
 /// assert_eq!(cell.value, 15);
@@ -588,37 +588,37 @@ pub fn evaluate_arithmetic(sheet: &mut Sheet, cell_ref: &str, is_recalculate: bo
 }
 
 /// Evaluate functions like SUM, MIN, MAX, etc.
-/// 
+///
 /// Processes function formulas that operate on cell ranges.
-/// 
+///
 /// # Arguments
-/// 
+///
 /// * `sheet` - Mutable reference to the spreadsheet
 /// * `cell_ref` - The function formula (e.g., "A1=SUM(B1:B5)")
 /// * `is_recalculate` - Whether this is a recalculation
-/// 
+///
 /// # Returns
-/// 
+///
 /// * `true` if evaluation was successful
 /// * `false` if the formula is invalid or would create a cycle
-/// 
+///
 /// # Examples
-/// 
+///
 /// ```
 /// use spreadsheet_core::Sheet;
 /// use spreadsheet_core::formula::{evaluate_assignment, evaluate_function};
-/// 
+///
 /// let mut sheet = Sheet::new(10, 10).unwrap();
-/// 
+///
 /// // Set up initial values
 /// evaluate_assignment(&mut sheet, "A1=5", false);
 /// evaluate_assignment(&mut sheet, "A2=10", false);
 /// evaluate_assignment(&mut sheet, "A3=15", false);
-/// 
+///
 /// // Calculate sum
 /// let success = evaluate_function(&mut sheet, "B1=SUM(A1:A3)", false);
 /// assert!(success);
-/// 
+///
 /// // Check result
 /// let cell = sheet.get_cell(0, 1).unwrap();
 /// assert_eq!(cell.value, 30);

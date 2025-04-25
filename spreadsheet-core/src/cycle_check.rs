@@ -1,36 +1,36 @@
 //! # Cycle Check Module
-//! 
+//!
 //! This module provides functions for detecting and preventing circular references
 //! in cell dependencies.
-//! 
+//!
 //! Circular references occur when a chain of cell references forms a loop,
 //! such as A1 depending on B1, which depends on C1, which depends back on A1.
 //! Such cycles would cause infinite recursion during formula evaluation.
-//! 
+//!
 //! The module uses breadth-first search (BFS) algorithm to:
 //! - Detect cycles in the dependency graph
 //! - Extract parent cells from formulas
 //! - Validate formulas before accepting them
-//! 
+//!
 //! ## Example
-//! 
+//!
 //! ```
 //! use spreadsheet_core::Sheet;
 //! use spreadsheet_core::formula::evaluate_assignment;
 //! use spreadsheet_core::cycle_check::check_for_cycle;
-//! 
+//!
 //! let mut sheet = Sheet::new(10, 10).unwrap();
-//! 
+//!
 //! // Set up A1 = 5
 //! evaluate_assignment(&mut sheet, "A1=5", false);
-//! 
+//!
 //! // Set up B1 = A1, no cycle
 //! evaluate_assignment(&mut sheet, "B1=A1", false);
-//! 
+//!
 //! // Check if C1=B1 would create a cycle (it wouldn't)
 //! let has_cycle = check_for_cycle(&mut sheet, 0, 2, 0, 1, 0, 1, false);
 //! assert_eq!(has_cycle, false);
-//! 
+//!
 //! // But if we tried B1=C1 after C1=B1, it would create a cycle
 //! ```
 
