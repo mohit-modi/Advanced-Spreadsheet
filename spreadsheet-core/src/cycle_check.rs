@@ -1,7 +1,74 @@
+//! # Cycle Check Module
+//! 
+//! This module provides functions for detecting and preventing circular references
+//! in cell dependencies.
+//! 
+//! Circular references occur when a chain of cell references forms a loop,
+//! such as A1 depending on B1, which depends on C1, which depends back on A1.
+//! Such cycles would cause infinite recursion during formula evaluation.
+//! 
+//! The module uses breadth-first search (BFS) algorithm to:
+//! - Detect cycles in the dependency graph
+//! - Extract parent cells from formulas
+//! - Validate formulas before accepting them
+//! 
+//! ## Example
+//! 
+//! ```
+//! use spreadsheet_core::Sheet;
+//! use spreadsheet_core::formula::evaluate_assignment;
+//! use spreadsheet_core::cycle_check::check_for_cycle;
+//! 
+//! let mut sheet = Sheet::new(10, 10).unwrap();
+//! 
+//! // Set up A1 = 5
+//! evaluate_assignment(&mut sheet, "A1=5", false);
+//! 
+//! // Set up B1 = A1, no cycle
+//! evaluate_assignment(&mut sheet, "B1=A1", false);
+//! 
+//! // Check if C1=B1 would create a cycle (it wouldn't)
+//! let has_cycle = check_for_cycle(&mut sheet, 0, 2, 0, 1, 0, 1, false);
+//! assert_eq!(has_cycle, false);
+//! 
+//! // But if we tried B1=C1 after C1=B1, it would create a cycle
+//! ```
+
 use crate::sheet::Sheet;
 use crate::utils::{create_queue, dequeue, enqueue, is_queue_empty};
 
-// Check for cycles in the dependency graph
+/// Check for cycles in the dependency graph
+///
+/// Uses breadth-first search to detect if adding a relationship between
+/// cells would create a circular reference.
+///
+/// # Arguments
+///
+/// * `sheet` - Mutable reference to the spreadsheet
+/// * `r` - Row index of the cell being modified
+/// * `c` - Column index of the cell being modified
+/// * `r1` - Row index of the first cell being referenced
+/// * `c1` - Column index of the first cell being referenced
+/// * `r2` - Row index of the second cell being referenced (for ranges)
+/// * `c2` - Column index of the second cell being referenced (for ranges)
+/// * `is_range` - Whether the reference is to a range (e.g., A1:B5)
+///
+/// # Returns
+///
+/// * `true` if adding this relationship would create a cycle
+/// * `false` if no cycle would be created
+///
+/// # Examples
+///
+/// ```
+/// use spreadsheet_core::Sheet;
+/// use spreadsheet_core::cycle_check::check_for_cycle;
+///
+/// let mut sheet = Sheet::new(10, 10).unwrap();
+/// // Check if making A1 depend on A2 would create a cycle
+/// let has_cycle = check_for_cycle(&mut sheet, 0, 0, 1, 0, 1, 0, false);
+/// assert_eq!(has_cycle, false);
+/// ```
 #[allow(clippy::too_many_arguments)]
 pub fn check_for_cycle(
     sheet: &mut Sheet,
@@ -76,6 +143,16 @@ pub fn check_for_cycle(
     false // No cycle detected
 }
 
+/// Restore the visited state of cells after cycle detection
+///
+/// After performing BFS for cycle detection, this function resets the
+/// visited flags of all cells to prepare for future operations.
+///
+/// # Arguments
+///
+/// * `sheet` - Mutable reference to the spreadsheet
+/// * `r` - Row index of the starting cell
+/// * `c` - Column index of the starting cell
 pub fn bfs_restore(sheet: &mut Sheet, r: usize, c: usize) {
     let mut queue = create_queue();
 
@@ -117,7 +194,33 @@ pub fn bfs_restore(sheet: &mut Sheet, r: usize, c: usize) {
     }
 }
 
-// Extract cell range from expression - unchanged
+/// Extract cell range from expression
+///
+/// Parses expressions like "SUM(A1:B5)" to extract the range coordinates.
+///
+/// # Arguments
+///
+/// * `expr` - The formula expression
+/// * `r1` - Output parameter for starting row
+/// * `c1` - Output parameter for starting column
+/// * `r2` - Output parameter for ending row
+/// * `c2` - Output parameter for ending column
+///
+/// # Examples
+///
+/// ```
+/// use spreadsheet_core::cycle_check::extract_range;
+///
+/// let mut r1 = 0;
+/// let mut c1 = 0;
+/// let mut r2 = 0;
+/// let mut c2 = 0;
+/// extract_range("SUM(A1:B5)", &mut r1, &mut c1, &mut r2, &mut c2);
+/// assert_eq!(r1, 0); // A1's row (0-indexed)
+/// assert_eq!(c1, 0); // A1's column
+/// assert_eq!(r2, 4); // B5's row
+/// assert_eq!(c2, 1); // B5's column
+/// ```
 pub fn extract_range(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32) {
     // This function operates only on strings, not cells, so no changes needed
     let mut chars = expr.trim().chars().peekable();
@@ -197,7 +300,17 @@ pub fn extract_range(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &
     }
 }
 
-// Extract argument from SLEEP function - unchanged
+/// Extract argument from SLEEP function
+///
+/// Parses expressions like "SLEEP(500)" to extract the sleep duration.
+///
+/// # Arguments
+///
+/// * `expr` - The sleep function expression
+/// * `r1` - Output parameter (unused for SLEEP)
+/// * `c1` - Output parameter (unused for SLEEP)
+/// * `r2` - Output parameter (unused for SLEEP)
+/// * `c2` - Output parameter (unused for SLEEP)
 pub fn extract_sleep_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c2: &mut i32) {
     // This function operates only on strings
     let mut chars = expr.trim().chars().peekable();
@@ -240,7 +353,22 @@ pub fn extract_sleep_arg(expr: &str, r1: &mut i32, c1: &mut i32, r2: &mut i32, c
     }
 }
 
-// Validate formula by checking for cycles
+/// Validate formula by checking for cycles
+///
+/// Checks if adding a formula would create a circular reference.
+///
+/// # Arguments
+///
+/// * `sheet` - Mutable reference to the spreadsheet
+/// * `row` - Row index of the cell being modified
+/// * `col` - Column index of the cell being modified
+/// * `formula_type` - The type of formula (1-4)
+/// * `expr` - The formula expression
+///
+/// # Returns
+///
+/// * `true` if the formula is valid (no cycles)
+/// * `false` if adding this formula would create a cycle
 pub fn is_valid_formula(
     sheet: &mut Sheet,
     row: usize,
@@ -289,7 +417,20 @@ pub fn is_valid_formula(
     true
 }
 
-// Extract parent cells from expression
+/// Extract parent cells from expression
+///
+/// Identifies which cells are referenced in a formula expression.
+///
+/// # Arguments
+///
+/// * `sheet` - Mutable reference to the spreadsheet
+/// * `row` - Row index of the cell being modified
+/// * `col` - Column index of the cell being modified
+/// * `formula_type` - The type of formula (1-4)
+/// * `expr` - The formula expression
+/// * `is_recalculate` - Whether this is a recalculation
+///
+/// This function creates parent-child relationships between cells.
 #[allow(clippy::too_many_arguments)]
 pub fn extract_parents(
     _sheet: &Sheet,

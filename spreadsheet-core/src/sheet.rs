@@ -1,21 +1,86 @@
+//! # Sheet Module
+//!
+//! This module provides the core Sheet structure and functionality for the spreadsheet.
+//! The Sheet is the central component that manages:
+//!
+//! - Cell storage and access
+//! - Viewport navigation and display
+//! - Cell reference parsing and resolution
+//!
+//! The viewport is a sliding window into the larger spreadsheet,
+//! showing at most MAX_VIEW_ROWS x MAX_VIEW_COLS cells at a time.
+//!
+//! ## Coordinate Systems
+//!
+//! - Internal coordinates are zero-based (0,0 is the top-left cell)
+//! - Display coordinates are one-based for rows (1-999) and letter-based for columns (A-ZZZ)
+//!
+//! ## Examples
+//!
+//! ```
+//! use spreadsheet_core::Sheet;
+//!
+//! // Create a new 10x10 sheet
+//! let mut sheet = Sheet::new(10, 10).unwrap();
+//!
+//! // Access cells by coordinates
+//! if let Some(cell) = sheet.get_cell_mut(0, 0) {
+//!     cell.value = 42;
+//! }
+//!
+//! // Verify the cell value
+//! let cell = sheet.get_cell(0, 0).unwrap();
+//! assert_eq!(cell.value, 42);
+//!
+//! // Scroll the viewport
+//! sheet.scroll('d'); // Move right
+//! ```
+
 use crate::cell::Cell;
 
-const MAX_VIEW_ROWS: usize = 10;
-const MAX_VIEW_COLS: usize = 10;
-const MAX_CELL_REF_LEN: usize = 6; // Supports up to ZZZ999
+/// Maximum number of rows displayed in the viewport
+pub const MAX_VIEW_ROWS: usize = 10;
 
+/// Maximum number of columns displayed in the viewport
+pub const MAX_VIEW_COLS: usize = 10;
+
+/// Maximum length of a cell reference string
+pub const MAX_CELL_REF_LEN: usize = 6; // Supports up to ZZZ999
+
+/// A spreadsheet with cells, viewport, and display settings
 #[derive(Clone)]
 pub struct Sheet {
+    /// The grid of cells
     cells: Vec<Vec<Cell>>, // Direct ownership of cells
+    
+    /// Total number of rows in the sheet
     rows: usize,
+    
+    /// Total number of columns in the sheet
     cols: usize,
+    
+    /// Current viewport top-left row (0-indexed)
     view_row: usize,
+    
+    /// Current viewport top-left column (0-indexed)
     view_col: usize,
+    
+    /// Whether to display the sheet in the terminal
     output_enabled: bool,
 }
 
 impl Sheet {
     /// Create a new sheet with the specified dimensions
+    ///
+    /// # Arguments
+    ///
+    /// * `rows` - Number of rows (1-999)
+    /// * `cols` - Number of columns (1-18278)
+    ///
+    /// # Returns
+    ///
+    /// * `Some(Sheet)` - A new sheet with the specified dimensions
+    /// * `None` - If dimensions are invalid
     pub fn new(rows: usize, cols: usize) -> Option<Self> {
         // Check constraints: 1 <= rows <= 999 and 1 <= cols <= 18,278
         if !(1..=999).contains(&rows) || !(1..=18278).contains(&cols) {
@@ -42,6 +107,9 @@ impl Sheet {
     }
 
     /// Display the current viewport of the sheet
+    ///
+    /// Prints the visible portion of the sheet to the console,
+    /// showing cell values and headers.
     pub fn view(&self) {
         if !self.output_enabled {
             return;
@@ -110,6 +178,14 @@ impl Sheet {
     }
 
     /// Scroll the viewport in the specified direction
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - Direction to scroll:
+    ///   - 'w': Up
+    ///   - 'a': Left
+    ///   - 's': Down
+    ///   - 'd': Right
     pub fn scroll(&mut self, direction: char) {
         const SCROLL_STEP: usize = 10;
         match direction.to_ascii_lowercase() {
@@ -163,7 +239,17 @@ impl Sheet {
         false
     }
 
-    /// Get an immutable reference to a cell by its coordinates
+    /// Gets an immutable reference to a cell at the specified coordinates
+    /// 
+    /// # Arguments
+    /// 
+    /// * `row` - Row index (0-based)
+    /// * `col` - Column index (0-based)
+    /// 
+    /// # Returns
+    /// 
+    /// * `Some(&Cell)` if the coordinates are valid
+    /// * `None` if the coordinates are out of bounds
     pub fn get_cell(&self, row: usize, col: usize) -> Option<&Cell> {
         if row < self.rows && col < self.cols {
             Some(&self.cells[row][col])
@@ -172,7 +258,17 @@ impl Sheet {
         }
     }
 
-    /// Get a mutable reference to a cell by its coordinates
+    /// Gets a mutable reference to a cell at the specified coordinates
+    /// 
+    /// # Arguments
+    /// 
+    /// * `row` - Row index (0-based)
+    /// * `col` - Column index (0-based)
+    /// 
+    /// # Returns
+    /// 
+    /// * `Some(&mut Cell)` if the coordinates are valid
+    /// * `None` if the coordinates are out of bounds
     pub fn get_cell_mut(&mut self, row: usize, col: usize) -> Option<&mut Cell> {
         if row < self.rows && col < self.cols {
             Some(&mut self.cells[row][col])
@@ -244,7 +340,19 @@ impl Sheet {
     }
 }
 
-// Functions that match the C API for compatibility
+/// Creates a new sheet with the specified dimensions
+/// 
+/// This is a convenience function that wraps `Sheet::new`
+/// 
+/// # Arguments
+/// 
+/// * `rows` - Number of rows
+/// * `cols` - Number of columns
+/// 
+/// # Returns
+/// 
+/// * `Some(Sheet)` if the dimensions are valid
+/// * `None` if the dimensions exceed constraints
 pub fn create_sheet(rows: usize, cols: usize) -> Option<Sheet> {
     Sheet::new(rows, cols)
 }

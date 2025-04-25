@@ -1,3 +1,28 @@
+//! # Spreadsheet Core Application Entry Point
+//! 
+//! This module provides the main executable entry point for the spreadsheet application.
+//! It handles command-line arguments, initializes the spreadsheet, and implements the
+//! main input/command processing loop.
+//! 
+//! ## Command-line Usage
+//! 
+//! ```shell
+//! $ spreadsheet_core <rows> <cols>
+//! ```
+//! 
+//! Where:
+//! - `rows`: Number of rows (1-999)
+//! - `cols`: Number of columns (1-18278)
+//! 
+//! ## Input Commands
+//! 
+//! The application accepts various commands:
+//! - Cell assignments: `A1=5`, `B2=A1+5`
+//! - Functions: `C3=SUM(A1:B2)`, `D4=MAX(A1:C3)`
+//! - Navigation: `w` (up), `a` (left), `s` (down), `d` (right)
+//! - Scroll to: `goto A10`
+//! - Control: `enable`, `disable`, `quit`
+
 use std::env;
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
@@ -6,6 +31,11 @@ use spreadsheet_backend::main_lib::{format_prompt, parse_arguments, process_comm
 use spreadsheet_backend::parser::{init_parser, parse_command, MAX_INPUT_US};
 use spreadsheet_backend::sheet::{create_sheet, view_sheet};
 
+
+/// Main function - entry point for the spreadsheet application
+/// 
+/// Processes command line arguments, creates the spreadsheet, and runs the
+/// main command processing loop until the user quits
 fn main() {
     // Process command line arguments
     let args: Vec<String> = env::args().collect();
