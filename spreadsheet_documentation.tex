@@ -1,0 +1,202 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,left=1in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows}
+\usepackage{subcaption}
+\geometry{left=2.5cm, top=2cm, right=2.5cm, bottom=2cm}
+
+\title{Advanced Spreadsheet Application in Rust}
+\author{Vivek Kumar Upadhyay 2023CS10333 \\
+    Mohit Modi 2023CS10286 \\
+    Aatish 2023CS10383 }
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Design and Software Architecture}
+
+Our spreadsheet application follows a modular architecture with clean separation between the frontend and backend components. The application is built using Rust with a web interface that leverages WebAssembly.
+
+\subsection{Overall Architecture}
+
+The application is divided into two main components:
+\begin{itemize}
+    \item \textbf{Backend (\texttt{back\_end/})}: Core spreadsheet functionality implemented in Rust.
+    \item \textbf{Frontend (\texttt{front\_end/})}: Web interface built with Leptos framework.
+\end{itemize}
+
+The application follows a Model-View-Controller pattern:
+\begin{itemize}
+    \item \textbf{Model}: Sheet data structures in the backend (\texttt{sheet.rs}, \texttt{cell.rs}).
+    \item \textbf{View}: Leptos components in the frontend (\texttt{grid.rs}, \texttt{cell.rs}, etc.).
+    \item \textbf{Controller}: SheetModel (\texttt{sheet\_model.rs}) mediating between UI and core logic.
+\end{itemize}
+
+\subsection{Component Structure}
+
+The frontend consists of reusable components:
+\begin{itemize}
+    \item \textbf{Grid}: Main spreadsheet display.
+    \item \textbf{Cell}: Individual cell rendering and interaction.
+    \item \textbf{CommandBox}: Command input/Value input.
+    \item \textbf{FormulaBar}: Formula displaying interface.
+    \item \textbf{StatusBox}: Status information display.
+    \item \textbf{Toolbar}: Action buttons and controls.
+    \item \textbf{HelpMenu}: Documentation and instructions.
+    \item \textbf{FindReplace}: Search and text replacement.
+    \item \textbf{Graph}: Data visualization component.
+\end{itemize}
+
+\section{Implementation Status}
+
+\subsection{Successfully Implemented Features}
+
+\begin{itemize}
+    \item \textbf{Web browser based GUI}: The application runs in a web browser using WebAssembly.
+    \item \textbf{Core Spreadsheet Functions}: Basic calculation and formula support with extra data type support for float and string. Trignometric functions are also supported. 
+    \item \textbf{Data Validation}: Rules for restricting cell input data type and range for int,float.
+    \item \textbf{Named Ranges}: Assign names to cell ranges for use in formulas to make usage of ranges easy and user friendly.
+    \item \textbf{Help System}: Context-sensitive documentation to assist users.
+    \item \textbf{Undo/Redo Stack}: Action history with persistence.
+    \item \textbf{External Data Import/Export}: CSV file import/export functionality.
+    \item \textbf{Selected cell Navigation with Keyboard}: Keyboard navigation keys can be used for cell selection. Value updates on focus change.
+    \item \textbf{Insert Mode}: Can insert value by selecting the cell.
+    \item \textbf{Search and Replace}: Data manipulation within cells. Has support for int, float, string and formula search.
+    \item \textbf{Graph Visualization}: Data visualization capabilities (additional).
+\end{itemize}
+
+\subsection{Unimplemented Features}
+
+Some proposed features could not be implemented due to time constraints and technical challenges:
+\begin{itemize}
+    \item \textbf{Batch Cell Operations}: Complex implementation due to needing transaction-like operations across cells.
+    \item \textbf{Custom Cell Formatting}: This feature was so trivial that we decided to not implement it. Its just like adding syntactic sugar to the cell value.
+    \item \textbf{Sorting}: Complexity in maintaining formula references during row/column reordering.
+    \item \textbf{Cut/Copy/Paste}: Challenges with clipboard interaction in WebAssembly context.
+\end{itemize}
+
+\subsection{Additional Extensions}
+
+We implemented graphing functionality beyond the original proposal, which allows:
+\begin{itemize}
+    \item Visualization of cell data.
+    \item Multiple chart types (line, bar, scatter).
+    \item Interactive chart manipulation.
+    \item Integration with the cell selection system.
+\end{itemize}
+
+\section{Primary Data Structures}
+
+\subsection{Backend Data Structures}
+
+\begin{itemize}
+    \item \textbf{Sheet}: Central data structure containing the grid of cells and named ranges.
+    \item \textbf{Cell}: Represents individual cells with values, formulas, and validation rules.
+    \item \textbf{Formula}: Abstract syntax tree for formula evaluation.
+    \item \textbf{ValidationRule}: Constraints for cell values.
+    \item \textbf{CycleChecker}: Graph structure for detecting circular references.
+\end{itemize}
+
+\subsection{Frontend Data Structures}
+
+\begin{itemize}
+    \item \textbf{SheetModel}: Reactive wrapper around the backend Sheet.
+    \item \textbf{Command History}: Stack of operations for undo/redo functionality.
+    \item \textbf{Component Signals}: Leptos reactive signals for UI state.
+\end{itemize}
+
+\section{Interfaces Between Software Modules}
+
+\subsection{Backend-Frontend Interface}
+
+The \texttt{SheetModel} serves as the primary interface between frontend components and backend functionality:
+\begin{itemize}
+    \item Exposes methods for cell manipulation.
+    \item Provides reactive signals for UI updates.
+    \item Handles command processing and validation.
+    \item Manages undo/redo history.
+\end{itemize}
+
+\subsection{Component Interfaces}
+
+Components communicate through:
+\begin{itemize}
+    \item Shared \texttt{SheetModel} instance.
+    \item Event handlers for user interactions.
+    \item Reactive signals for state changes.
+    \item Custom event dispatching.
+\end{itemize}
+
+\section{Approaches for Encapsulation}
+
+\subsection{Module-Level Encapsulation}
+
+\begin{itemize}
+    \item Backend functionality is encapsulated in a separate crate.
+    \item Each component is isolated in its own file with clear responsibilities.
+    \item Private implementation details are hidden from consumers.
+\end{itemize}
+
+\subsection{Data Encapsulation}
+
+\begin{itemize}
+    \item Cell data is accessed through controlled interfaces.
+    \item Sheet operations maintain data integrity.
+    \item Formula evaluation is isolated from display logic.
+    \item Validation rules encapsulate domain constraints.
+\end{itemize}
+
+\section{Design Justification}
+
+\subsection{Technology Choices}
+
+\begin{itemize}
+    \item \textbf{Rust}: Memory safety, performance, and expressive type system.
+    \item \textbf{WebAssembly}: Near-native performance in the browser.
+    \item \textbf{Leptos}: Reactive programming model with efficient DOM updates.
+\end{itemize}
+
+\subsection{Architectural Benefits}
+
+\begin{itemize}
+    \item \textbf{Separation of Concerns}: Clear boundaries between components.
+    \item \textbf{Testability}: Isolated components are easier to test.
+    \item \textbf{Extensibility}: New features can be added with minimal changes.
+    \item \textbf{Performance}: Efficient update patterns minimize re-rendering.
+\end{itemize}
+
+\section{Design Evolution}
+
+\subsection{Initial Design Modifications}
+
+\begin{itemize}
+    \item Added graph visualization capability not in original proposal.
+    \item Simplified command parsing to focus on core functionality.
+    \item Enhanced reactive model to improve performance.
+\end{itemize}
+
+\subsection{Lessons Learned}
+
+\begin{itemize}
+    \item WebAssembly integration requires careful API design.
+    \item Reactive programming models simplify state management.
+    \item Rust's ownership model benefits component isolation.
+    \item Focus on core features first, then extend incrementally.
+\end{itemize}
+
+\section{Links}
+\begin{itemize}
+    \item \textbf{GitHub Repository}: \url{https://github.com/mohit-modi/Rust_Lab.git}
+\end{itemize}
+
+\section{Conclusion}
+
+Our spreadsheet application successfully implements most of the proposed features while adding graphing capabilities. The modular architecture and clean separation of concerns allow for future extensions and improvements. The use of Rust ensures memory safety and performance, while the web interface provides accessibility across platforms.
+
+\end{document}

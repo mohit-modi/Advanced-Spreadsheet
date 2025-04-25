@@ -44,20 +44,26 @@ debug:
 # Generate documentation
 docs:
     # Generate rustdoc for all components
-	cd spreadsheet_core && cargo doc --no-deps
+	cd spreadsheet_core && cargo doc --no-deps --document-private-items
+	pdflatex -interaction=batchmode spreadsheet_documentation.tex
+	@echo "spreadsheet_documentation.pdf has been created and can be found in root directory."
 
 # Run extensions - Web Server/Client
-ext1: back_end front_end
+ext1:
 	@echo "Starting server and client..."
-	@echo "You can access the UI at http://localhost"
+	@echo "You can access the UI at http://localhost:8080"
     # Start the back-end server
-	cd front_end && trunk serve --open
+	cd front_end && trunk serve --release --port 8080
+	
 
 # Install the binary
 install: spreadsheet
 	@echo "Installing spreadsheet to /usr/local/bin/"
 	@mkdir -p /usr/local/bin
 	@cp spreadsheet_core/target/release/spreadsheet /usr/local/bin/
+
+clean:
+	rm *.aux *.log *.out *.pdf
 
 # Help information
 help:
