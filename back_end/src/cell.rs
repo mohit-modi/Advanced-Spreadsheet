@@ -10,7 +10,7 @@ pub enum ValidationRule {
     None,
     Integer,
     Float,
-    String, // Add String validation rule
+    String,          // Add String validation rule
     Range(f64, f64), // min, max range
 }
 
@@ -69,7 +69,7 @@ impl Cell {
             CellValue::String(_) => 0.0, // Strings convert to 0.0
         }
     }
-    
+
     /// Get the cell value as i32, regardless of internal type (truncates floats)
     pub fn value_as_i32(&self) -> i32 {
         match &self.value {
@@ -78,7 +78,7 @@ impl Cell {
             CellValue::String(_) => 0, // Strings convert to 0
         }
     }
-    
+
     /// Check if the cell value is an integer
     pub fn is_integer(&self) -> bool {
         matches!(&self.value, CellValue::Integer(_))
@@ -88,7 +88,7 @@ impl Cell {
     pub fn is_string(&self) -> bool {
         matches!(&self.value, CellValue::String(_))
     }
-    
+
     /// Check if value passes validation rules
     pub fn validate_value(&self, value: &CellValue) -> bool {
         match &self.validation_rule {
@@ -114,23 +114,36 @@ impl Cell {
             CellValue::Float(f) => {
                 // Format float with up to 6 decimal places, removing trailing zeros
                 let formatted = format!("{:.6}", f);
-                formatted.trim_end_matches('0').trim_end_matches('.').to_string()
-            },
+                formatted
+                    .trim_end_matches('0')
+                    .trim_end_matches('.')
+                    .to_string()
+            }
             CellValue::String(s) => format!("\"{}\"", s), // Display strings with quotes
         }
     }
 }
 
 // Helper functions that match the C API
-pub fn make_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
-                 child_row: usize, child_col: usize) {
+pub fn make_child(
+    sheet: &mut crate::sheet::Sheet,
+    parent_row: usize,
+    parent_col: usize,
+    child_row: usize,
+    child_col: usize,
+) {
     if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
         parent.add_child(child_row, child_col);
     }
 }
 
-pub fn delete_child(sheet: &mut crate::sheet::Sheet, parent_row: usize, parent_col: usize, 
-                   child_row: usize, child_col: usize) {
+pub fn delete_child(
+    sheet: &mut crate::sheet::Sheet,
+    parent_row: usize,
+    parent_col: usize,
+    child_row: usize,
+    child_col: usize,
+) {
     if let Some(parent) = sheet.get_cell_mut(parent_row, parent_col) {
         parent.remove_child(child_row, child_col);
     }
