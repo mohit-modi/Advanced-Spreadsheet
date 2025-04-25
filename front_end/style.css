@@ -583,6 +583,7 @@ h1 {
     width: 500px;
     max-width: 90%;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    color: #e8eaed;
 }
 
 .startup-dialog h2 {
@@ -590,6 +591,10 @@ h1 {
     color: white;
     border-bottom: 1px solid #4a4a4a;
     padding-bottom: 12px;
+}
+
+.startup-dialog p {
+    color: #ccc;
 }
 
 .startup-options {
@@ -633,6 +638,7 @@ h1 {
 .input-group label {
     width: 80px;
     font-weight: 500;
+    color: #ccc;
 }
 
 .input-group input {
@@ -640,6 +646,10 @@ h1 {
     border: 1px solid #ccc;
     border-radius: 4px;
     width: 60px;
+}
+
+.limit-hint {
+    color: #aaa;
 }
 
 .primary-button {
